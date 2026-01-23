@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"F:\\\\work\\\\services-graph\\\\services-graph\")"
+    ]
+  }
+}
