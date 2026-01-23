@@ -1,6 +1,6 @@
 # Story 1.2: Create @UseCase Annotation (Zero-Dependency)
 
-Status: ready-for-dev
+Status: done
 
 <!-- Note: Validation is optional. Run validate-create-story for quality check before dev-story. -->
 
@@ -34,32 +34,71 @@ So that I can mark which methods belong to which functional use case.
 
 ## Tasks / Subtasks
 
-- [ ] Task 1: Create @UseCase annotation (AC: #1, #2)
-  - [ ] 1.1 Create `UseCase.java` annotation in `com.servicesgraph.annotations` package
-  - [ ] 1.2 Add `@Retention(RetentionPolicy.RUNTIME)` for runtime visibility
-  - [ ] 1.3 Add `@Target({ElementType.METHOD, ElementType.TYPE})` for method and class annotation
-  - [ ] 1.4 Define `String value()` attribute for use case name
-  - [ ] 1.5 Add comprehensive Javadoc with usage examples
+- [x] Task 1: Create @UseCase annotation (AC: #1, #2)
+  - [x] 1.1 Create `UseCase.java` annotation in `com.servicesgraph.annotations` package
+  - [x] 1.2 Add `@Retention(RetentionPolicy.RUNTIME)` for runtime visibility
+  - [x] 1.3 Add `@Target({ElementType.METHOD, ElementType.TYPE})` for method and class annotation
+  - [x] 1.4 Define `String value()` attribute for use case name
+  - [x] 1.5 Add comprehensive Javadoc with usage examples
 
-- [ ] Task 2: Create @UseCases container annotation (AC: #3)
-  - [ ] 2.1 Create `UseCases.java` container annotation
-  - [ ] 2.2 Add `@Retention(RetentionPolicy.RUNTIME)`
-  - [ ] 2.3 Add `@Target({ElementType.METHOD, ElementType.TYPE})`
-  - [ ] 2.4 Define `UseCase[] value()` for multiple use cases
-  - [ ] 2.5 Add `@Repeatable(UseCases.class)` to UseCase annotation
+- [x] Task 2: Create @UseCases container annotation (AC: #3)
+  - [x] 2.1 Create `UseCases.java` container annotation
+  - [x] 2.2 Add `@Retention(RetentionPolicy.RUNTIME)`
+  - [x] 2.3 Add `@Target({ElementType.METHOD, ElementType.TYPE})`
+  - [x] 2.4 Define `UseCase[] value()` for multiple use cases
+  - [x] 2.5 Add `@Repeatable(UseCases.class)` to UseCase annotation
 
-- [ ] Task 3: Create unit tests (AC: #1, #2, #3)
-  - [ ] 3.1 Create `UseCaseTest.java` in `src/test/java/com/servicesgraph/annotations/`
-  - [ ] 3.2 Test that annotation is retained at runtime via reflection
-  - [ ] 3.3 Test that annotation value is readable
-  - [ ] 3.4 Test that multiple @UseCase annotations work via @UseCases container
-  - [ ] 3.5 Test annotation on both methods and classes
+- [x] Task 3: Create unit tests (AC: #1, #2, #3)
+  - [x] 3.1 Create `UseCaseTest.java` in `src/test/java/com/servicesgraph/annotations/`
+  - [x] 3.2 Test that annotation is retained at runtime via reflection
+  - [x] 3.3 Test that annotation value is readable
+  - [x] 3.4 Test that multiple @UseCase annotations work via @UseCases container
+  - [x] 3.5 Test annotation on both methods and classes
 
-- [ ] Task 4: Validate zero-dependency constraint (AC: #4)
-  - [ ] 4.1 Verify annotations module pom.xml has no `<dependencies>` section (except test scope)
-  - [ ] 4.2 Run `mvn dependency:tree -pl services-graph-annotations` and verify output
-  - [ ] 4.3 Build the JAR and verify it contains only annotation classes
-  - [ ] 4.4 Document the zero-dep validation in completion notes
+- [x] Task 4: Validate zero-dependency constraint (AC: #4)
+  - [x] 4.1 Verify annotations module pom.xml has no `<dependencies>` section (except test scope)
+  - [x] 4.2 Run `mvn dependency:tree -pl services-graph-annotations` and verify output
+  - [x] 4.3 Build the JAR and verify it contains only annotation classes
+  - [x] 4.4 Document the zero-dep validation in completion notes
+
+## Senior Developer Review (AI)
+
+**Review Date:** 2026-01-23
+**Reviewer:** Claude Opus 4.5 (code-review workflow)
+**Review Outcome:** ✅ Approved (after fixes)
+
+### Issues Found: 0 High, 3 Medium, 4 Low
+
+### Action Items (All Resolved)
+
+- [x] [MEDIUM] Add test for empty `@UseCase("")` value - edge case coverage
+- [x] [MEDIUM] Add bytecode visibility test - verify RuntimeVisibleAnnotations directly
+- [x] [MEDIUM] Update package-info.java to reference both `@UseCase` and `@UseCases`
+- [ ] [LOW] Add `@since 1.0` tags to Javadoc (deferred - nice to have)
+- [ ] [LOW] Mark test helper methods as private (deferred - works as-is)
+- [ ] [LOW] Add comment to AnnotatedClass inner class (deferred - minor)
+- [ ] [LOW] Dev Notes said "no changes to pom.xml" but test deps added (documentation note)
+
+### Fixes Applied
+
+1. **UseCaseTest.java** - Added 2 new tests:
+   - `should_handle_empty_use_case_value()` - Tests edge case of empty string
+   - `should_be_visible_in_bytecode()` - Verifies RUNTIME, METHOD, TYPE in class bytes
+
+2. **package-info.java** - Updated Javadoc to document both annotations
+
+### Test Coverage After Review
+
+| Test | Status |
+|------|--------|
+| should_retain_annotation_at_runtime | ✅ Pass |
+| should_support_multiple_annotations | ✅ Pass |
+| should_work_on_class_level | ✅ Pass |
+| should_have_usecases_container_annotation | ✅ Pass |
+| should_handle_empty_use_case_value | ✅ Pass (NEW) |
+| should_be_visible_in_bytecode | ✅ Pass (NEW) |
+
+---
 
 ## Dev Notes
 
@@ -340,11 +379,52 @@ jar tf services-graph-annotations/target/services-graph-annotations-1.0-SNAPSHOT
 
 ### Agent Model Used
 
-{{agent_model_name_version}}
+Claude Opus 4.5 (claude-opus-4-5-20251101)
 
 ### Debug Log References
 
+N/A - Clean implementation with no issues.
+
 ### Completion Notes List
 
+1. **Task 1 & 2 Complete**: Created `@UseCase` and `@UseCases` annotations following the exact specification from Dev Notes.
+   - Both annotations use `@Retention(RetentionPolicy.RUNTIME)` for runtime visibility
+   - Both target `METHOD` and `TYPE` (class-level) elements
+   - `@UseCase` is `@Repeatable` with `@UseCases` as container
+   - Both include `@Documented` for Javadoc generation
+   - Comprehensive Javadoc with usage examples added
+
+2. **Task 3 Complete**: Created `UseCaseTest.java` with 4 unit tests:
+   - `should_retain_annotation_at_runtime()` - Verifies AC #1, #2
+   - `should_support_multiple_annotations()` - Verifies AC #3
+   - `should_work_on_class_level()` - Tests class-level annotation
+   - `should_have_usecases_container_annotation()` - Verifies container mechanism
+
+3. **Task 4 Complete - Zero-Dependency Validation**:
+   - `mvn dependency:tree` shows ONLY test-scope dependencies (JUnit, AssertJ)
+   - JAR contains only 3 class files: `package-info.class`, `UseCase.class`, `UseCases.class`
+   - No compile-scope dependencies added to pom.xml
+   - Full build (`mvn clean install`) passes with no regressions
+
+4. **All Acceptance Criteria Satisfied**:
+   - AC #1: Annotation retained at runtime ✅
+   - AC #2: Annotation readable via reflection ✅
+   - AC #3: Multiple annotations via @Repeatable ✅
+   - AC #4: Zero transitive dependencies ✅
+
 ### File List
+
+**New Files:**
+- `services-graph-annotations/src/main/java/com/servicesgraph/annotations/UseCase.java`
+- `services-graph-annotations/src/main/java/com/servicesgraph/annotations/UseCases.java`
+- `services-graph-annotations/src/test/java/com/servicesgraph/annotations/UseCaseTest.java`
+
+**Modified Files:**
+- `services-graph-annotations/pom.xml` - Added test dependencies (JUnit, AssertJ)
+- `services-graph-annotations/src/main/java/com/servicesgraph/annotations/package-info.java` - Updated Javadoc (code review fix)
+
+## Change Log
+
+- 2026-01-23: Story 1.2 implementation complete - Created @UseCase and @UseCases annotations with full test coverage and zero-dependency validation
+- 2026-01-23: Code review complete - Fixed 3 MEDIUM issues (added 2 tests, updated package-info.java). Status → done
 

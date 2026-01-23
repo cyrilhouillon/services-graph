@@ -7,7 +7,14 @@
       "Bash(cmd /c \"mvn clean install -DskipTests\")",
       "Bash(\"F:/work/apache-maven-3.9.12/bin/mvn.cmd\" clean install)",
       "Bash(\"F:/work/apache-maven-3.9.12/bin/mvn.cmd\" dependency:tree -DoutputType=text)",
-      "Bash(mvn dependency:tree:*)"
+      "Bash(mvn dependency:tree:*)",
+      "Bash(mvn compile:*)",
+      "Bash(mvn test-compile:*)",
+      "Bash(mvn test:*)",
+      "Bash(mvn package:*)",
+      "Bash(jar tf:*)",
+      "Bash(mvn clean test:*)",
+      "Bash(javap:*)"
     ]
   }
 }
