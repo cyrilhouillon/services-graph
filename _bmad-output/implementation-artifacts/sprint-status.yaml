@@ -1,0 +1,112 @@
+# generated: 2026-01-23
+# project: services-graph
+# project_key: services-graph
+# tracking_system: file-system
+# story_location: _bmad-output/implementation-artifacts
+
+# STATUS DEFINITIONS:
+# ==================
+# Epic Status:
+#   - backlog: Epic not yet started
+#   - in-progress: Epic actively being worked on
+#   - done: All stories in epic completed
+#
+# Epic Status Transitions:
+#   - backlog → in-progress: Automatically when first story is created (via create-story)
+#   - in-progress → done: Manually when all stories reach 'done' status
+#
+# Story Status:
+#   - backlog: Story only exists in epic file
+#   - ready-for-dev: Story file created in stories folder
+#   - in-progress: Developer actively working on implementation
+#   - review: Ready for code review (via Dev's code-review workflow)
+#   - done: Story completed
+#
+# Retrospective Status:
+#   - optional: Can be completed but not required
+#   - done: Retrospective has been completed
+#
+# WORKFLOW NOTES:
+# ===============
+# - Epic transitions to 'in-progress' automatically when first story is created
+# - Stories can be worked in parallel if team capacity allows
+# - SM typically creates next story after previous one is 'done' to incorporate learnings
+# - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
+
+generated: 2026-01-23
+project: services-graph
+project_key: services-graph
+tracking_system: file-system
+story_location: _bmad-output/implementation-artifacts
+
+development_status:
+  # ============================================================
+  # Epic 1: First Functional Analysis (Time-to-First-Value)
+  # FRs: FR1, FR2, FR6, FR7, FR8, FR9, FR24, FR26
+  # ============================================================
+  epic-1: in-progress
+  1-1-initialize-maven-multi-module-project-structure: ready-for-dev
+  1-2-create-usecase-annotation-zero-dependency: backlog
+  1-3-implement-graph-domain-model: backlog
+  1-4-implement-basic-bytecode-analysis-with-asm: backlog
+  1-5-read-usecase-annotations-from-bytecode: backlog
+  1-6-implement-json-graph-persistence: backlog
+  1-7-create-cli-analyze-command: backlog
+  epic-1-retrospective: optional
+
+  # ============================================================
+  # Epic 2: Web Visualization & Basic Exploration
+  # FRs: FR10, FR12, FR14, FR25
+  # ============================================================
+  epic-2: backlog
+  2-1-initialize-vue-3-vite-frontend-project: backlog
+  2-2-implement-rest-api-for-graph-data: backlog
+  2-3-create-cli-serve-command: backlog
+  2-4-display-graph-with-cytoscapejs: backlog
+  2-5-display-use-case-list-in-sidebar: backlog
+  2-6-navigate-from-graph-to-source-code: backlog
+  epic-2-retrospective: optional
+
+  # ============================================================
+  # Epic 3: Use Case Filtering & Coupling Analysis
+  # FRs: FR11, FR13, FR15, FR16, FR17
+  # ============================================================
+  epic-3: backlog
+  3-1-filter-graph-by-use-case: backlog
+  3-2-display-coupling-indicators-between-use-cases: backlog
+  3-3-show-non-annotated-entry-points-todo-list: backlog
+  3-4-view-descendant-dependencies-for-a-use-case: backlog
+  3-5-identify-shared-classes-between-use-cases: backlog
+  epic-3-retrospective: optional
+
+  # ============================================================
+  # Epic 4: Entry & Output Point Management
+  # FRs: FR3, FR18, FR19, FR20, FR21, FR22, FR27, FR28
+  # ============================================================
+  epic-4: backlog
+  4-1-auto-detect-entry-point-candidates: backlog
+  4-2-configure-entry-point-detection: backlog
+  4-3-detect-output-points-external-calls: backlog
+  4-4-configure-output-point-detection: backlog
+  4-5-display-output-points-per-use-case: backlog
+  4-6-show-use-cases-per-output-point: backlog
+  4-7-configure-analysis-scope-packages-to-analyze: backlog
+  epic-4-retrospective: optional
+
+  # ============================================================
+  # Epic 5: Enhanced Accuracy (Source Mapping & Spring DI)
+  # FRs: FR4, FR5
+  # ============================================================
+  epic-5: backlog
+  5-1-map-bytecode-to-source-line-numbers: backlog
+  5-2-resolve-spring-dependency-injection: backlog
+  epic-5-retrospective: optional
+
+  # ============================================================
+  # Epic 6: Build Integration (Maven Plugin)
+  # FRs: FR23
+  # ============================================================
+  epic-6: backlog
+  6-1-create-maven-plugin-for-analysis: backlog
+  6-2-configure-maven-plugin-options: backlog
+  epic-6-retrospective: optional
