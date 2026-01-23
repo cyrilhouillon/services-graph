@@ -45,7 +45,7 @@ development_status:
   # FRs: FR1, FR2, FR6, FR7, FR8, FR9, FR24, FR26
   # ============================================================
   epic-1: in-progress
-  1-1-initialize-maven-multi-module-project-structure: ready-for-dev
+  1-1-initialize-maven-multi-module-project-structure: review
   1-2-create-usecase-annotation-zero-dependency: backlog
   1-3-implement-graph-domain-model: backlog
   1-4-implement-basic-bytecode-analysis-with-asm: backlog
