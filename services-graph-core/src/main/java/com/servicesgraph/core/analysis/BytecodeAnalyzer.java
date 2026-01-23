@@ -1,0 +1,289 @@
+package com.servicesgraph.core.analysis;
+
+import com.servicesgraph.core.model.Edge;
+import com.servicesgraph.core.model.Graph;
+import com.servicesgraph.core.model.Node;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.stream.Stream;
+
+/**
+ * Orchestrates bytecode analysis for directories and JAR files.
+ *
+ * <p>This is the main entry point for analyzing compiled Java code. It discovers
+ * all {@code .class} files in a given directory or JAR, delegates to
+ * {@link ClassAnalyzer} for each file, and aggregates results into a single
+ * {@link Graph}.</p>
+ *
+ * <h2>Usage</h2>
+ * <pre>{@code
+ * BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+ *
+ * // Analyze a directory of compiled classes
+ * AnalysisResult result = analyzer.analyzeDirectory(Path.of("target/classes"));
+ *
+ * // Analyze a JAR file
+ * AnalysisResult result = analyzer.analyzeJar(Path.of("lib/myapp.jar"));
+ *
+ * // Auto-detect (directory or JAR)
+ * AnalysisResult result = analyzer.analyze(path);
+ * }</pre>
+ *
+ * <h2>Graceful Degradation</h2>
+ * <p>If malformed class files are encountered, they are skipped and a warning
+ * is logged. Analysis continues with the remaining files. All warnings are
+ * collected in the {@link AnalysisResult}.</p>
+ *
+ * @see ClassAnalyzer
+ * @see AnalysisResult
+ * @see Graph
+ */
+public class BytecodeAnalyzer {
+
+    private static final Logger log = LoggerFactory.getLogger(BytecodeAnalyzer.class);
+
+    private final ClassAnalyzer classAnalyzer;
+
+    /**
+     * Creates a new BytecodeAnalyzer with default settings.
+     */
+    public BytecodeAnalyzer() {
+        this.classAnalyzer = new ClassAnalyzer();
+    }
+
+    /**
+     * Analyzes a path, auto-detecting whether it's a directory or JAR file.
+     *
+     * @param path the path to analyze (directory or JAR file)
+     * @return the analysis result
+     * @throws IOException          if an I/O error occurs
+     * @throws NullPointerException if path is null
+     */
+    public AnalysisResult analyze(Path path) throws IOException {
+        Objects.requireNonNull(path, "path must not be null");
+
+        if (Files.isDirectory(path)) {
+            return analyzeDirectory(path);
+        } else if (path.toString().toLowerCase().endsWith(".jar")) {
+            return analyzeJar(path);
+        } else {
+            throw new IllegalArgumentException(
+                    "Path must be a directory or JAR file: " + path
+            );
+        }
+    }
+
+    /**
+     * Analyzes all class files in a directory recursively.
+     *
+     * @param directory the directory containing compiled classes
+     * @return the analysis result
+     * @throws IOException          if an I/O error occurs
+     * @throws NullPointerException if directory is null
+     */
+    public AnalysisResult analyzeDirectory(Path directory) throws IOException {
+        Objects.requireNonNull(directory, "directory must not be null");
+
+        log.info("Starting analysis of directory: {}", directory);
+
+        Graph graph = new Graph();
+        AnalysisResult.Builder resultBuilder = AnalysisResult.builder().graph(graph);
+
+        try (Stream<Path> paths = Files.walk(directory)) {
+            paths.filter(p -> p.toString().endsWith(".class"))
+                    .forEach(classFile -> analyzeClassFile(classFile, graph, resultBuilder));
+        }
+
+        AnalysisResult result = resultBuilder.build();
+        log.info("Analysis complete: {}", result.getSummary());
+
+        return result;
+    }
+
+    /**
+     * Analyzes all class files in a JAR file.
+     *
+     * @param jarPath the path to the JAR file
+     * @return the analysis result
+     * @throws IOException          if an I/O error occurs
+     * @throws NullPointerException if jarPath is null
+     */
+    public AnalysisResult analyzeJar(Path jarPath) throws IOException {
+        Objects.requireNonNull(jarPath, "jarPath must not be null");
+
+        log.info("Starting analysis of JAR: {}", jarPath);
+
+        Graph graph = new Graph();
+        AnalysisResult.Builder resultBuilder = AnalysisResult.builder().graph(graph);
+
+        try (JarFile jarFile = new JarFile(jarPath.toFile())) {
+            jarFile.stream()
+                    .filter(entry -> entry.getName().endsWith(".class"))
+                    .forEach(entry -> analyzeJarEntry(jarFile, entry, graph, resultBuilder));
+        }
+
+        AnalysisResult result = resultBuilder.build();
+        log.info("Analysis complete: {}", result.getSummary());
+
+        return result;
+    }
+
+    /**
+     * Analyzes a single class file from the filesystem.
+     */
+    private void analyzeClassFile(Path classFile, Graph graph, AnalysisResult.Builder resultBuilder) {
+        try {
+            log.debug("Analyzing class file: {}", classFile);
+
+            byte[] bytecode = Files.readAllBytes(classFile);
+            processClassBytecode(bytecode, graph, resultBuilder);
+
+        } catch (Exception e) {
+            String warning = "Skipped: " + classFile.getFileName() + " - " + e.getMessage();
+            log.warn("Skipping malformed class: {} - {}", classFile, e.getMessage());
+            resultBuilder.addWarning(warning);
+        }
+    }
+
+    /**
+     * Analyzes a single class file from a JAR entry.
+     */
+    private void analyzeJarEntry(JarFile jarFile, JarEntry entry,
+                                  Graph graph, AnalysisResult.Builder resultBuilder) {
+        try {
+            log.debug("Analyzing JAR entry: {}", entry.getName());
+
+            try (InputStream is = jarFile.getInputStream(entry)) {
+                byte[] bytecode = is.readAllBytes();
+                processClassBytecode(bytecode, graph, resultBuilder);
+            }
+
+        } catch (Exception e) {
+            String warning = "Skipped: " + entry.getName() + " - " + e.getMessage();
+            log.warn("Skipping malformed class in JAR: {} - {}", entry.getName(), e.getMessage());
+            resultBuilder.addWarning(warning);
+        }
+    }
+
+    /**
+     * Processes bytecode and adds results to the graph.
+     */
+    private void processClassBytecode(byte[] bytecode, Graph graph,
+                                       AnalysisResult.Builder resultBuilder) {
+        ClassAnalyzer.Result classResult = classAnalyzer.analyze(bytecode);
+
+        // Add nodes first (Graph.addEdge validates that source/target exist)
+        for (Node node : classResult.getNodes()) {
+            if (!graph.containsNode(node.getId())) {
+                graph.addNode(node);
+            }
+        }
+
+        // Add edges (target nodes may not exist if they're external)
+        for (Edge edge : classResult.getEdges()) {
+            addEdgeSafely(graph, edge);
+        }
+
+        resultBuilder.incrementClassCount();
+    }
+
+    /**
+     * Adds an edge to the graph, creating placeholder target nodes if needed.
+     *
+     * <p>Target nodes may be external (JDK classes, third-party libraries) and
+     * not present in the analyzed code. We create placeholder nodes for non-JDK
+     * external classes to maintain graph integrity.</p>
+     *
+     * <p>JDK classes (java.*, javax.*, sun.*, jdk.*) are skipped to avoid
+     * bloating the graph with thousands of standard library nodes.</p>
+     */
+    private void addEdgeSafely(Graph graph, Edge edge) {
+        // Source should always exist (we just added nodes from this class)
+        // but check anyway for safety
+        if (!graph.containsNode(edge.getSource())) {
+            log.debug("Source node not found, skipping edge: {}", edge.getId());
+            return;
+        }
+
+        // Target may be external - check if it's a JDK class to skip
+        if (!graph.containsNode(edge.getTarget())) {
+            if (isJdkClass(edge.getTarget())) {
+                // Skip JDK classes to avoid bloating the graph
+                log.debug("Skipping JDK edge target: {}", edge.getTarget());
+                return;
+            }
+            // Non-JDK external class - create placeholder
+            Node placeholderTarget = createPlaceholderNode(edge.getTarget());
+            graph.addNode(placeholderTarget);
+        }
+
+        graph.addEdge(edge);
+    }
+
+    /**
+     * Checks if a node ID represents a JDK class.
+     *
+     * <p>JDK classes are identified by their package prefix:</p>
+     * <ul>
+     *   <li>java.* - Core Java classes</li>
+     *   <li>javax.* - Java extension classes</li>
+     *   <li>sun.* - Sun internal classes</li>
+     *   <li>jdk.* - JDK internal classes</li>
+     *   <li>com.sun.* - Sun implementation classes</li>
+     * </ul>
+     *
+     * @param nodeId the node ID to check
+     * @return true if the node represents a JDK class
+     */
+    private boolean isJdkClass(String nodeId) {
+        return nodeId.startsWith("java.") ||
+               nodeId.startsWith("javax.") ||
+               nodeId.startsWith("sun.") ||
+               nodeId.startsWith("jdk.") ||
+               nodeId.startsWith("com.sun.");
+    }
+
+    /**
+     * Creates a placeholder node for an external method.
+     *
+     * <p>External methods are those not defined in the analyzed code
+     * (e.g., JDK methods, third-party library methods).</p>
+     */
+    private Node createPlaceholderNode(String nodeId) {
+        // Parse node ID to extract components
+        // Format: className.methodName(descriptor)
+        int lastDot = nodeId.lastIndexOf('.');
+        int parenIndex = nodeId.indexOf('(');
+
+        String className;
+        String methodName;
+        String descriptor;
+
+        if (lastDot > 0 && parenIndex > lastDot) {
+            // Find the correct last dot (before method name, not in package)
+            // The method name is between lastDot and paren
+            int methodDot = nodeId.substring(0, parenIndex).lastIndexOf('.');
+            className = nodeId.substring(0, methodDot);
+            methodName = nodeId.substring(methodDot + 1, parenIndex);
+            descriptor = nodeId.substring(parenIndex);
+        } else {
+            // Fallback: use entire ID as class name (should not happen with valid bytecode)
+            log.debug("Unexpected node ID format (no method separator): {}", nodeId);
+            className = nodeId;
+            methodName = "unknown";
+            descriptor = "()V";
+        }
+
+        String label = Node.createHumanReadableLabel(className, methodName, descriptor);
+        return new Node(nodeId, label, className, methodName, descriptor,
+                com.servicesgraph.core.model.NodeType.METHOD);
+    }
+}
