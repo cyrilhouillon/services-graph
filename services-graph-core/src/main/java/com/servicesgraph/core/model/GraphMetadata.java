@@ -1,0 +1,145 @@
+package com.servicesgraph.core.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Metadata about a call graph analysis.
+ *
+ * <p>Contains information about the analyzed project and the analysis results,
+ * including timestamps and counts.</p>
+ *
+ * <h2>JSON Serialization</h2>
+ * <pre>{@code
+ * {
+ *   "projectName": "my-project",
+ *   "analyzedAt": "2026-01-23T14:30:00Z",
+ *   "nodeCount": 42,
+ *   "edgeCount": 67,
+ *   "useCaseCount": 5
+ * }
+ * }</pre>
+ *
+ * @see Graph
+ */
+@JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount"})
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class GraphMetadata {
+
+    private String projectName;
+    private Instant analyzedAt;
+    private int nodeCount;
+    private int edgeCount;
+    private int useCaseCount;
+
+    /**
+     * Creates a new GraphMetadata with default values.
+     */
+    public GraphMetadata() {
+        this.analyzedAt = Instant.now();
+    }
+
+    /**
+     * Creates a new GraphMetadata with the specified project name.
+     *
+     * @param projectName the project name
+     */
+    public GraphMetadata(String projectName) {
+        this.projectName = projectName;
+        this.analyzedAt = Instant.now();
+    }
+
+    /**
+     * Creates GraphMetadata from a Graph, computing counts automatically.
+     *
+     * @param projectName the project name
+     * @param graph       the graph to compute counts from
+     * @return the metadata instance
+     */
+    public static GraphMetadata fromGraph(String projectName, Graph graph) {
+        GraphMetadata metadata = new GraphMetadata(projectName);
+        metadata.setNodeCount(graph.getNodeCount());
+        metadata.setEdgeCount(graph.getEdgeCount());
+        metadata.setUseCaseCount(graph.getUseCaseCount());
+        return metadata;
+    }
+
+    // Getters and Setters
+
+    @JsonProperty("projectName")
+    public String getProjectName() {
+        return projectName;
+    }
+
+    public void setProjectName(String projectName) {
+        this.projectName = projectName;
+    }
+
+    @JsonProperty("analyzedAt")
+    public Instant getAnalyzedAt() {
+        return analyzedAt;
+    }
+
+    public void setAnalyzedAt(Instant analyzedAt) {
+        this.analyzedAt = analyzedAt;
+    }
+
+    @JsonProperty("nodeCount")
+    public int getNodeCount() {
+        return nodeCount;
+    }
+
+    public void setNodeCount(int nodeCount) {
+        this.nodeCount = nodeCount;
+    }
+
+    @JsonProperty("edgeCount")
+    public int getEdgeCount() {
+        return edgeCount;
+    }
+
+    public void setEdgeCount(int edgeCount) {
+        this.edgeCount = edgeCount;
+    }
+
+    @JsonProperty("useCaseCount")
+    public int getUseCaseCount() {
+        return useCaseCount;
+    }
+
+    public void setUseCaseCount(int useCaseCount) {
+        this.useCaseCount = useCaseCount;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        GraphMetadata that = (GraphMetadata) o;
+        return nodeCount == that.nodeCount &&
+                edgeCount == that.edgeCount &&
+                useCaseCount == that.useCaseCount &&
+                Objects.equals(projectName, that.projectName) &&
+                Objects.equals(analyzedAt, that.analyzedAt);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount);
+    }
+
+    @Override
+    public String toString() {
+        return "GraphMetadata{" +
+                "projectName='" + projectName + '\'' +
+                ", analyzedAt=" + analyzedAt +
+                ", nodeCount=" + nodeCount +
+                ", edgeCount=" + edgeCount +
+                ", useCaseCount=" + useCaseCount +
+                '}';
+    }
+}

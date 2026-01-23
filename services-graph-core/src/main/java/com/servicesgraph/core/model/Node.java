@@ -1,0 +1,395 @@
+package com.servicesgraph.core.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Represents a method node in the call graph.
+ *
+ * <p>Each node represents a single method in the analyzed codebase. Nodes are uniquely
+ * identified by their fully qualified name including the method descriptor to handle
+ * method overloading.</p>
+ *
+ * <h2>Node ID Format</h2>
+ * <p>Node IDs follow the JVM internal format:</p>
+ * <pre>{@code
+ * fully.qualified.ClassName.methodName(parameterDescriptor)returnDescriptor
+ * }</pre>
+ *
+ * <p>Examples:</p>
+ * <ul>
+ *   <li>{@code com.example.OrderService.process(Lcom/example/Order;)V} - void process(Order)</li>
+ *   <li>{@code com.example.OrderService.<init>()V} - constructor with no args</li>
+ * </ul>
+ *
+ * <h2>JSON Serialization</h2>
+ * <p>Nodes serialize to Cytoscape.js format when wrapped in a data wrapper:</p>
+ * <pre>{@code
+ * {
+ *   "data": {
+ *     "id": "com.example.OrderService.process(Lcom/example/Order;)V",
+ *     "label": "OrderService.process(Order)",
+ *     "className": "com.example.OrderService",
+ *     "methodName": "process",
+ *     "methodDescriptor": "(Lcom/example/Order;)V",
+ *     "type": "METHOD",
+ *     "useCases": ["OrderCreation"]
+ *   }
+ * }
+ * }</pre>
+ *
+ * @see NodeType
+ * @see Graph
+ */
+@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceFile", "lineNumber"})
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class Node {
+
+    private final String id;
+    private final String label;
+    private final String className;
+    private final String methodName;
+    private final String methodDescriptor;
+    private NodeType type;
+    private final Set<String> useCases;
+    private String sourceFile;
+    private Integer lineNumber;
+
+    /**
+     * Creates a new Node with the specified properties.
+     *
+     * @param id               the unique identifier (className + methodName + methodDescriptor)
+     * @param label            human-readable label for UI display
+     * @param className        the fully qualified class name
+     * @param methodName       the method name
+     * @param methodDescriptor the JVM method descriptor (e.g., "(Ljava/lang/String;)V")
+     * @param type             the node type (METHOD, ENTRY_POINT, or OUTPUT_POINT)
+     */
+    public Node(String id, String label, String className, String methodName,
+                String methodDescriptor, NodeType type) {
+        this.id = Objects.requireNonNull(id, "id must not be null");
+        this.label = Objects.requireNonNull(label, "label must not be null");
+        this.className = Objects.requireNonNull(className, "className must not be null");
+        this.methodName = Objects.requireNonNull(methodName, "methodName must not be null");
+        this.methodDescriptor = Objects.requireNonNull(methodDescriptor, "methodDescriptor must not be null");
+        this.type = type != null ? type : NodeType.METHOD;
+        this.useCases = new HashSet<>();
+    }
+
+    /**
+     * Creates a unique node ID from class name, method name, and method descriptor.
+     *
+     * @param className        the fully qualified class name
+     * @param methodName       the method name
+     * @param methodDescriptor the JVM method descriptor
+     * @return the unique node ID
+     */
+    public static String createId(String className, String methodName, String methodDescriptor) {
+        Objects.requireNonNull(className, "className must not be null");
+        Objects.requireNonNull(methodName, "methodName must not be null");
+        Objects.requireNonNull(methodDescriptor, "methodDescriptor must not be null");
+        return className + "." + methodName + methodDescriptor;
+    }
+
+    /**
+     * Creates a human-readable label from the method signature.
+     *
+     * <p>Converts JVM descriptor format to human-readable format:</p>
+     * <ul>
+     *   <li>{@code (Lcom/example/Order;)V} becomes {@code (Order)}</li>
+     *   <li>{@code (Ljava/lang/String;I)V} becomes {@code (String, int)}</li>
+     * </ul>
+     *
+     * @param className        the fully qualified class name
+     * @param methodName       the method name
+     * @param methodDescriptor the JVM method descriptor
+     * @return a human-readable label like "OrderService.process(Order)"
+     */
+    public static String createHumanReadableLabel(String className, String methodName, String methodDescriptor) {
+        String simpleClassName = className.contains(".")
+                ? className.substring(className.lastIndexOf('.') + 1)
+                : className;
+
+        String params = parseDescriptorToHumanReadable(methodDescriptor);
+        return simpleClassName + "." + methodName + "(" + params + ")";
+    }
+
+    /**
+     * Parses a JVM method descriptor to extract human-readable parameter types.
+     *
+     * @param descriptor the JVM method descriptor (e.g., "(Ljava/lang/String;I)V")
+     * @return comma-separated parameter types (e.g., "String, int")
+     */
+    private static String parseDescriptorToHumanReadable(String descriptor) {
+        if (descriptor == null || !descriptor.startsWith("(")) {
+            return "";
+        }
+
+        int endParams = descriptor.indexOf(')');
+        if (endParams <= 1) {
+            return "";
+        }
+
+        String params = descriptor.substring(1, endParams);
+        StringBuilder result = new StringBuilder();
+        int i = 0;
+
+        while (i < params.length()) {
+            if (result.length() > 0) {
+                result.append(", ");
+            }
+
+            char c = params.charAt(i);
+            switch (c) {
+                case 'B' -> { result.append("byte"); i++; }
+                case 'C' -> { result.append("char"); i++; }
+                case 'D' -> { result.append("double"); i++; }
+                case 'F' -> { result.append("float"); i++; }
+                case 'I' -> { result.append("int"); i++; }
+                case 'J' -> { result.append("long"); i++; }
+                case 'S' -> { result.append("short"); i++; }
+                case 'Z' -> { result.append("boolean"); i++; }
+                case 'V' -> { result.append("void"); i++; }
+                case 'L' -> {
+                    int semicolon = params.indexOf(';', i);
+                    if (semicolon > i) {
+                        String fullType = params.substring(i + 1, semicolon).replace('/', '.');
+                        String simpleType = fullType.contains(".")
+                                ? fullType.substring(fullType.lastIndexOf('.') + 1)
+                                : fullType;
+                        result.append(simpleType);
+                        i = semicolon + 1;
+                    } else {
+                        i++;
+                    }
+                }
+                case '[' -> {
+                    // Count array dimensions
+                    int dims = 0;
+                    while (i < params.length() && params.charAt(i) == '[') {
+                        dims++;
+                        i++;
+                    }
+                    // Get the base type
+                    if (i < params.length()) {
+                        char baseType = params.charAt(i);
+                        String typeName;
+                        if (baseType == 'L') {
+                            int semi = params.indexOf(';', i);
+                            if (semi > i) {
+                                String fullType = params.substring(i + 1, semi).replace('/', '.');
+                                typeName = fullType.contains(".")
+                                        ? fullType.substring(fullType.lastIndexOf('.') + 1)
+                                        : fullType;
+                                i = semi + 1;
+                            } else {
+                                typeName = "Object";
+                                i++;
+                            }
+                        } else {
+                            typeName = switch (baseType) {
+                                case 'B' -> "byte";
+                                case 'C' -> "char";
+                                case 'D' -> "double";
+                                case 'F' -> "float";
+                                case 'I' -> "int";
+                                case 'J' -> "long";
+                                case 'S' -> "short";
+                                case 'Z' -> "boolean";
+                                default -> "Object";
+                            };
+                            i++;
+                        }
+                        result.append(typeName);
+                        result.append("[]".repeat(dims));
+                    }
+                }
+                default -> i++;
+            }
+        }
+
+        return result.toString();
+    }
+
+    /**
+     * Returns a human-readable label for this node.
+     *
+     * @return the human-readable label
+     */
+    public String toHumanReadableLabel() {
+        return createHumanReadableLabel(className, methodName, methodDescriptor);
+    }
+
+    // Getters
+
+    @JsonProperty("id")
+    public String getId() {
+        return id;
+    }
+
+    @JsonProperty("label")
+    public String getLabel() {
+        return label;
+    }
+
+    @JsonProperty("className")
+    public String getClassName() {
+        return className;
+    }
+
+    @JsonProperty("methodName")
+    public String getMethodName() {
+        return methodName;
+    }
+
+    @JsonProperty("methodDescriptor")
+    public String getMethodDescriptor() {
+        return methodDescriptor;
+    }
+
+    @JsonProperty("type")
+    public NodeType getType() {
+        return type;
+    }
+
+    public void setType(NodeType type) {
+        this.type = type != null ? type : NodeType.METHOD;
+    }
+
+    @JsonProperty("useCases")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Set<String> getUseCases() {
+        return Collections.unmodifiableSet(useCases);
+    }
+
+    /**
+     * Adds a use case to this node.
+     *
+     * @param useCase the use case name to add
+     */
+    public void addUseCase(String useCase) {
+        if (useCase != null) {
+            this.useCases.add(useCase);
+        }
+    }
+
+    /**
+     * Checks if this node belongs to the specified use case.
+     *
+     * @param useCase the use case name
+     * @return true if this node belongs to the use case
+     */
+    public boolean hasUseCase(String useCase) {
+        return useCases.contains(useCase);
+    }
+
+    @JsonProperty("sourceFile")
+    public String getSourceFile() {
+        return sourceFile;
+    }
+
+    public void setSourceFile(String sourceFile) {
+        this.sourceFile = sourceFile;
+    }
+
+    @JsonProperty("lineNumber")
+    public Integer getLineNumber() {
+        return lineNumber;
+    }
+
+    public void setLineNumber(Integer lineNumber) {
+        this.lineNumber = lineNumber;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Node node = (Node) o;
+        return Objects.equals(id, node.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
+    public String toString() {
+        return "Node{" +
+                "id='" + id + '\'' +
+                ", type=" + type +
+                ", useCases=" + useCases +
+                '}';
+    }
+
+    /**
+     * Builder for creating Node instances.
+     */
+    public static class Builder {
+        private String className;
+        private String methodName;
+        private String methodDescriptor;
+        private NodeType type = NodeType.METHOD;
+        private String sourceFile;
+        private Integer lineNumber;
+        private final Set<String> useCases = new HashSet<>();
+
+        public Builder className(String className) {
+            this.className = className;
+            return this;
+        }
+
+        public Builder methodName(String methodName) {
+            this.methodName = methodName;
+            return this;
+        }
+
+        public Builder methodDescriptor(String methodDescriptor) {
+            this.methodDescriptor = methodDescriptor;
+            return this;
+        }
+
+        public Builder type(NodeType type) {
+            this.type = type;
+            return this;
+        }
+
+        public Builder sourceFile(String sourceFile) {
+            this.sourceFile = sourceFile;
+            return this;
+        }
+
+        public Builder lineNumber(Integer lineNumber) {
+            this.lineNumber = lineNumber;
+            return this;
+        }
+
+        public Builder addUseCase(String useCase) {
+            if (useCase != null) {
+                this.useCases.add(useCase);
+            }
+            return this;
+        }
+
+        public Node build() {
+            String id = Node.createId(className, methodName, methodDescriptor);
+            String label = Node.createHumanReadableLabel(className, methodName, methodDescriptor);
+            Node node = new Node(id, label, className, methodName, methodDescriptor, type);
+            node.setSourceFile(sourceFile);
+            node.setLineNumber(lineNumber);
+            useCases.forEach(node::addUseCase);
+            return node;
+        }
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+}
