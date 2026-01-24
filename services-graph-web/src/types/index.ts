@@ -9,6 +9,7 @@ export type {
   EdgeData,
   GraphElements,
   GraphMetadata,
+  UseCaseData,
   Graph
 } from './Graph'
 

@@ -6,8 +6,11 @@
 export interface NodeData {
   id: string
   label: string
-  type?: 'entryPoint' | 'method' | 'outputPoint'
-  useCaseIds?: string[]
+  className?: string
+  methodName?: string
+  methodDescriptor?: string
+  type?: 'ENTRY_POINT' | 'METHOD' | 'OUTPUT_POINT'
+  useCases?: string[]
   loc?: number // Lines of code
   sourceLocation?: {
     file: string
@@ -43,7 +46,15 @@ export interface GraphMetadata {
   edgeCount?: number
 }
 
+export interface UseCaseData {
+  id: string
+  name: string
+  entryPointId: string
+  nodeIds: string[]
+}
+
 export interface Graph {
   elements: GraphElements
+  useCases?: UseCaseData[]
   metadata?: GraphMetadata
 }
