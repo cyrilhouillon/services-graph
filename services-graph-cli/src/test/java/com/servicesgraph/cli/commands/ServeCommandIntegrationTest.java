@@ -38,10 +38,10 @@ class ServeCommandIntegrationTest {
             String.class
         );
 
-        // Then
+        // Then - Vue app served from static resources
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).contains("Services Graph");
-        assertThat(response.getBody()).contains("<!DOCTYPE html>");
+        assertThat(response.getBody()).contains("<div id=\"app\">");
+        assertThat(response.getBody()).containsIgnoringCase("<!doctype html>");
     }
 
     @Test

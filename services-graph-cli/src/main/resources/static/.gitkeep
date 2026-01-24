@@ -1,0 +1,2 @@
+# This directory is populated at build time with Vue frontend assets
+# Built files are copied from services-graph-web/dist/ during maven package

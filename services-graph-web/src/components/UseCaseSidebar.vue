@@ -38,9 +38,10 @@ const hasNoUseCases = computed<boolean>(() => {
  * Get color for use case by its position in the original array (matches graph nodes)
  */
 function getUseCaseColor(useCaseId: string): string {
-  if (!graph.value?.useCases) return UNASSIGNED_COLOR
+  if (!graph.value?.useCases || useCaseColors.length === 0) return UNASSIGNED_COLOR
   const index = graph.value.useCases.findIndex(uc => uc.id === useCaseId)
-  return index >= 0 ? useCaseColors[index % useCaseColors.length] : UNASSIGNED_COLOR
+  if (index < 0) return UNASSIGNED_COLOR
+  return useCaseColors[index % useCaseColors.length] ?? UNASSIGNED_COLOR
 }
 </script>
 

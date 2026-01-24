@@ -28,6 +28,12 @@
         <assertj.version>3.24.2</assertj.version>
         <maven-plugin-api.version>3.9.6</maven-plugin-api.version>
         <maven-plugin-annotations.version>3.10.2</maven-plugin-annotations.version>
+
+        <!-- Frontend Build -->
+        <node.version>v20.18.0</node.version>
+        <npm.version>10.8.2</npm.version>
+        <frontend-maven-plugin.version>1.15.0</frontend-maven-plugin.version>
+        <skipFrontend>false</skipFrontend>
     </properties>
 
     <modules>
@@ -165,6 +171,13 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-plugin-plugin</artifactId>
                     <version>3.10.2</version>
+                </plugin>
+
+                <!-- Frontend Maven Plugin -->
+                <plugin>
+                    <groupId>com.github.eirslett</groupId>
+                    <artifactId>frontend-maven-plugin</artifactId>
+                    <version>${frontend-maven-plugin.version}</version>
                 </plugin>
             </plugins>
         </pluginManagement>

@@ -4,7 +4,7 @@
  * Implements Story 2.4: Display Graph with Cytoscape.js
  */
 
-import cytoscape, { type Core, type Stylesheet, type EventObject } from 'cytoscape'
+import cytoscape, { type Core, type EventObject } from 'cytoscape'
 import fcose from 'cytoscape-fcose'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
@@ -15,7 +15,7 @@ import type { Graph, NodeData } from '@/types'
 cytoscape.use(fcose)
 
 // Cytoscape stylesheet
-const cytoscapeStyles: Stylesheet[] = [
+const cytoscapeStyles: cytoscape.StylesheetJsonBlock[] = [
   {
     selector: 'node',
     style: {
@@ -95,9 +95,9 @@ const tooltipPosition = ref({ x: 0, y: 0 })
 // Build use case color map from graph data
 const useCaseColorMap = computed<Map<string, string>>(() => {
   const map = new Map<string, string>()
-  if (graph.value?.useCases) {
+  if (graph.value?.useCases && useCaseColors.length > 0) {
     graph.value.useCases.forEach((uc, index) => {
-      map.set(uc.id, useCaseColors[index % useCaseColors.length])
+      map.set(uc.id, useCaseColors[index % useCaseColors.length] ?? UNASSIGNED_COLOR)
     })
   }
   return map
@@ -113,10 +113,10 @@ const tooltipStyle = computed(() => ({
  * Get node background color based on use cases
  */
 function getNodeColor(useCases: string[] | undefined): string {
-  if (!useCases || useCases.length === 0) {
+  const firstUC = useCases?.[0]
+  if (!firstUC) {
     return UNASSIGNED_COLOR
   }
-  const firstUC = useCases[0]
   return useCaseColorMap.value.get(firstUC) ?? UNASSIGNED_COLOR
 }
 

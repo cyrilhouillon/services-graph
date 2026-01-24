@@ -4,17 +4,21 @@
  * Sidebar (240px) | Graph (flexible) | Details Panel (320px)
  */
 
-import { ref, computed } from 'vue'
+import { ref, computed, type Ref } from 'vue'
 import GraphView from './components/GraphView.vue'
 import UseCaseSidebar from './components/UseCaseSidebar.vue'
 import NodeDetailsPanel from './components/NodeDetailsPanel.vue'
 import type { NodeData } from './types'
 
+// Type for GraphView's exposed interface
+interface GraphViewExposed {
+  selectedNode: Ref<NodeData | null>
+}
+
 // Reference to GraphView for accessing selectedNode
-const graphViewRef = ref<InstanceType<typeof GraphView> | null>(null)
+const graphViewRef = ref<(InstanceType<typeof GraphView> & GraphViewExposed) | null>(null)
 
 // Selected node from GraphView - reactive access via template ref
-// Note: defineExpose returns the ref itself, so we access .value to get the actual NodeData
 const selectedNode = computed<NodeData | null>(() => {
   return graphViewRef.value?.selectedNode?.value ?? null
 })
