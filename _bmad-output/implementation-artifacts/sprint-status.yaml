@@ -52,7 +52,7 @@ development_status:
   1-5-read-usecase-annotations-from-bytecode: done
   1-6-implement-json-graph-persistence: done
   1-7-create-cli-analyze-command: done
-  epic-1-retrospective: optional
+  epic-1-retrospective: done
 
   # ============================================================
   # Epic 2: Web Visualization & Basic Exploration

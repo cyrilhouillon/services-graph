@@ -14,7 +14,10 @@
       "Bash(mvn package:*)",
       "Bash(jar tf:*)",
       "Bash(mvn clean test:*)",
-      "Bash(javap:*)"
+      "Bash(javap:*)",
+      "Skill(bmad:bmm:workflows:dev-story)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
     ]
   }
 }
