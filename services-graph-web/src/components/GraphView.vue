@@ -298,22 +298,23 @@ defineExpose({
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 400px;
+  min-height: 0; /* Prevent grid blowout */
   background-color: var(--color-canvas);
 }
 
 .cytoscape-container {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
 }
 
 /* Loading state */
 .loading-state {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
   gap: var(--space-4);
   color: var(--color-text-muted);
 }
@@ -335,11 +336,12 @@ defineExpose({
 
 /* Error state */
 .error-state {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
   gap: var(--space-3);
   color: var(--color-text-muted);
 }
@@ -373,11 +375,12 @@ defineExpose({
 
 /* Empty state */
 .empty-state {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
   gap: var(--space-3);
   color: var(--color-text-muted);
   text-align: center;

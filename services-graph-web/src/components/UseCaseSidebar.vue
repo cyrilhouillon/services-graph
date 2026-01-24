@@ -102,9 +102,9 @@ function getUseCaseColor(useCaseId: string): string {
 
 <style scoped>
 .use-case-sidebar {
-  width: 240px;
-  min-width: 240px;
-  height: 100%;
+  grid-area: sidebar;
+  width: 100%;
+  min-height: 0; /* Prevent grid blowout */
   background-color: var(--color-surface);
   border-right: 1px solid var(--color-border);
   display: flex;

@@ -192,9 +192,9 @@ onUnmounted(() => {
 
 <style scoped>
 .node-details-panel {
-  width: 320px;
-  min-width: 320px;
-  height: 100%;
+  grid-area: details;
+  width: 100%;
+  min-height: 0; /* Prevent grid blowout */
   background-color: var(--color-surface);
   border-left: 1px solid var(--color-border);
   display: flex;

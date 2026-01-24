@@ -35,9 +35,9 @@ const selectedNode = computed<NodeData | null>(() => {
 
 <style scoped>
 .app-container {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
 }
 
 .app-header {
@@ -52,14 +52,36 @@ const selectedNode = computed<NodeData | null>(() => {
 }
 
 .app-main {
-  flex: 1;
-  display: flex;
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: var(--sidebar-width, 240px) 1fr var(--details-width, 320px);
+  grid-template-areas: "sidebar graph details";
   overflow: hidden;
+  min-height: 0; /* Prevent grid blowout */
 }
 
 .graph-container {
-  flex: 1;
-  min-width: 0; /* Prevent flex overflow */
+  grid-area: graph;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Responsive: tablet - collapsible sidebars ready */
+@media (max-width: 1024px) {
+  .app-main {
+    grid-template-columns: var(--sidebar-width, 240px) 1fr;
+    grid-template-areas: "sidebar graph";
+  }
+
+  .app-main:has(.details-visible) {
+    grid-template-columns: 1fr var(--details-width, 320px);
+    grid-template-areas: "graph details";
+  }
+}
+
+@media (max-width: 768px) {
+  .app-main {
+    grid-template-columns: 1fr;
+    grid-template-areas: "graph";
+  }
 }
 </style>
