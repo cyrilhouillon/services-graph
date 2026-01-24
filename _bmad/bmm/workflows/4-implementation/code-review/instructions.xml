@@ -41,6 +41,7 @@
 
     <invoke-protocol name="discover_inputs" />
     <action>Load {project_context} for coding standards (if exists)</action>
+    <action>Load {project_review_checklist_content} for project-specific review patterns and lessons learned (if exists)</action>
   </step>
 
   <step n="2" goal="Build review attack plan">
@@ -93,6 +94,16 @@
       4. **Code Quality**: Complex functions, magic numbers, poor naming
       5. **Test Quality**: Are tests real assertions or placeholders?
     </action>
+
+    <!-- Project-Specific Checklist Review -->
+    <check if="{project_review_checklist_content} exists">
+      <action>Apply project-specific review checklist patterns:
+        - Check all items from "Test Coverage" section (edge cases, test quality)
+        - Check all items from "Documentation" section (thread-safety, API docs)
+        - Check all items from "Code Quality" section (error handling, design patterns)
+        - Review against "Patterns from Epic N" table for recurring issues
+      </action>
+    </check>
 
     <check if="total_issues_found lt 3">
       <critical>NOT LOOKING HARD ENOUGH - Find more problems!</critical>

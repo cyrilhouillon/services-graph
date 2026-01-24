@@ -44,7 +44,7 @@ development_status:
   # Epic 1: First Functional Analysis (Time-to-First-Value)
   # FRs: FR1, FR2, FR6, FR7, FR8, FR9, FR24, FR26
   # ============================================================
-  epic-1: in-progress
+  epic-1: done
   1-1-initialize-maven-multi-module-project-structure: done
   1-2-create-usecase-annotation-zero-dependency: done
   1-3-implement-graph-domain-model: done
