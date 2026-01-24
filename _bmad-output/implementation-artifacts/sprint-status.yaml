@@ -60,7 +60,7 @@ development_status:
   # ============================================================
   epic-2: in-progress
   2-1-initialize-vue-3-vite-frontend-project: done
-  2-2-implement-rest-api-for-graph-data: backlog
+  2-2-implement-rest-api-for-graph-data: done
   2-3-create-cli-serve-command: backlog
   2-4-display-graph-with-cytoscapejs: backlog
   2-5-display-use-case-list-in-sidebar: backlog

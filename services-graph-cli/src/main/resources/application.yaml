@@ -1,0 +1,22 @@
+# Services Graph CLI Configuration
+
+# Graph file path (relative to working directory or absolute)
+services-graph:
+  graph-file: services-graph.json
+  # CORS configuration (comma-separated for multiple origins)
+  cors:
+    allowed-origins: http://localhost:5173
+    allowed-methods: GET
+
+# OpenAPI / Swagger configuration
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+# Server configuration
+server:
+  port: 8080

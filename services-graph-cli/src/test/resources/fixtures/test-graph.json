@@ -1,0 +1,69 @@
+{
+  "elements": {
+    "nodes": [
+      {
+        "data": {
+          "id": "com.example.OrderController.create()V",
+          "label": "OrderController.create()",
+          "className": "com.example.OrderController",
+          "methodName": "create",
+          "methodDescriptor": "()V",
+          "type": "ENTRY_POINT",
+          "useCases": ["OrderCreation"]
+        }
+      },
+      {
+        "data": {
+          "id": "com.example.OrderService.process(Lcom/example/Order;)V",
+          "label": "OrderService.process(Order)",
+          "className": "com.example.OrderService",
+          "methodName": "process",
+          "methodDescriptor": "(Lcom/example/Order;)V",
+          "type": "METHOD",
+          "useCases": ["OrderCreation"]
+        }
+      },
+      {
+        "data": {
+          "id": "com.example.AuthController.login()V",
+          "label": "AuthController.login()",
+          "className": "com.example.AuthController",
+          "methodName": "login",
+          "methodDescriptor": "()V",
+          "type": "ENTRY_POINT",
+          "useCases": ["Authentication"]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "data": {
+          "id": "e1",
+          "source": "com.example.OrderController.create()V",
+          "target": "com.example.OrderService.process(Lcom/example/Order;)V"
+        }
+      }
+    ]
+  },
+  "useCases": [
+    {
+      "id": "OrderCreation",
+      "name": "OrderCreation",
+      "entryPointId": "com.example.OrderController.create()V",
+      "nodeIds": ["com.example.OrderController.create()V", "com.example.OrderService.process(Lcom/example/Order;)V"]
+    },
+    {
+      "id": "Authentication",
+      "name": "Authentication",
+      "entryPointId": "com.example.AuthController.login()V",
+      "nodeIds": ["com.example.AuthController.login()V"]
+    }
+  ],
+  "metadata": {
+    "projectName": "test-project",
+    "analyzedAt": "2026-01-24T10:30:00Z",
+    "nodeCount": 3,
+    "edgeCount": 1,
+    "useCaseCount": 2
+  }
+}
