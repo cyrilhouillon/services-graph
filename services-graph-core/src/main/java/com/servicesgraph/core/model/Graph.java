@@ -1,6 +1,7 @@
 package com.servicesgraph.core.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
@@ -43,7 +44,7 @@ import java.util.stream.Collectors;
  * @see UseCase
  * @see GraphMetadata
  */
-@JsonPropertyOrder({"elements", "metadata"})
+@JsonPropertyOrder({"elements", "useCases", "metadata"})
 public class Graph {
 
     private final Map<String, Node> nodes;
@@ -252,6 +253,17 @@ public class Graph {
     }
 
     /**
+     * Returns use cases for JSON serialization.
+     *
+     * @return list of use cases for JSON output
+     */
+    @JsonProperty("useCases")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<UseCase> getUseCasesForJson() {
+        return new ArrayList<>(useCases.values());
+    }
+
+    /**
      * Returns all nodes belonging to a specific use case.
      *
      * <p>This operation is O(k) where k is the number of nodes in the use case,
@@ -336,6 +348,69 @@ public class Graph {
      * Wrapper record for Cytoscape.js edge format: {"data": {...}}
      */
     public record EdgeWrapper(@JsonProperty("data") Edge data) {}
+
+    // ========== Index Rebuilding (for deserialization) ==========
+
+    /**
+     * Rebuilds all internal indexes from the current nodes and edges.
+     *
+     * <p>This method should be called after deserializing a graph from JSON,
+     * as the indexes are transient and not serialized. It rebuilds:</p>
+     * <ul>
+     *   <li>outgoingEdgesIndex - for efficient getOutgoingEdges()</li>
+     *   <li>incomingEdgesIndex - for efficient getIncomingEdges()</li>
+     *   <li>useCaseToNodeIdsIndex - for efficient getNodesByUseCase()</li>
+     * </ul>
+     *
+     * <p>Note: This method does NOT validate edge source/target node existence,
+     * as deserialized data is assumed to be consistent.</p>
+     */
+    public void rebuildIndexes() {
+        outgoingEdgesIndex.clear();
+        incomingEdgesIndex.clear();
+        useCaseToNodeIdsIndex.clear();
+
+        for (Edge edge : edges) {
+            outgoingEdgesIndex.computeIfAbsent(edge.getSource(), k -> new ArrayList<>()).add(edge);
+            incomingEdgesIndex.computeIfAbsent(edge.getTarget(), k -> new ArrayList<>()).add(edge);
+        }
+
+        for (Node node : nodes.values()) {
+            for (String useCaseName : node.getUseCases()) {
+                useCaseToNodeIdsIndex.computeIfAbsent(useCaseName, k -> new HashSet<>()).add(node.getId());
+            }
+        }
+    }
+
+    /**
+     * Adds a node without validation, for use during deserialization.
+     *
+     * <p>Unlike {@link #addNode(Node)}, this method does not throw if a node
+     * with the same ID already exists (last one wins) and does not update indexes.
+     * Call {@link #rebuildIndexes()} after all nodes and edges are added.</p>
+     *
+     * @param node the node to add
+     */
+    public void addNodeInternal(Node node) {
+        if (node != null) {
+            nodes.put(node.getId(), node);
+        }
+    }
+
+    /**
+     * Adds an edge without validation, for use during deserialization.
+     *
+     * <p>Unlike {@link #addEdge(Edge)}, this method does not validate that
+     * source/target nodes exist and does not update indexes.
+     * Call {@link #rebuildIndexes()} after all nodes and edges are added.</p>
+     *
+     * @param edge the edge to add
+     */
+    public void addEdgeInternal(Edge edge) {
+        if (edge != null) {
+            edges.add(edge);
+        }
+    }
 
     @Override
     public String toString() {

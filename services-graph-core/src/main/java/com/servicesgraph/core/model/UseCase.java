@@ -1,5 +1,7 @@
 package com.servicesgraph.core.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
@@ -37,8 +39,9 @@ import java.util.Set;
  * @see Node
  * @see Graph
  */
-@JsonPropertyOrder({"id", "name", "entryPointId", "nodeCount"})
+@JsonPropertyOrder({"id", "name", "entryPointId", "nodeIds", "nodeCount"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class UseCase {
 
     private final String id;
@@ -67,6 +70,27 @@ public class UseCase {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.name = name != null ? name : id;
         this.nodeIds = new HashSet<>();
+    }
+
+    /**
+     * Jackson deserialization constructor.
+     *
+     * @param id           the unique identifier
+     * @param name         the human-readable name
+     * @param entryPointId the entry point node ID (optional)
+     * @param nodeIds      the set of node IDs (optional, ignored - rebuilt from nodes)
+     */
+    @JsonCreator
+    public UseCase(
+            @JsonProperty("id") String id,
+            @JsonProperty("name") String name,
+            @JsonProperty("entryPointId") String entryPointId,
+            @JsonProperty("nodeIds") Set<String> nodeIds) {
+        this.id = Objects.requireNonNull(id, "id must not be null");
+        this.name = name != null ? name : id;
+        this.entryPointId = entryPointId;
+        // nodeIds are rebuilt from nodes during load, but accept if provided
+        this.nodeIds = nodeIds != null ? new HashSet<>(nodeIds) : new HashSet<>();
     }
 
     // Getters and Setters
@@ -99,6 +123,8 @@ public class UseCase {
      *
      * @return set of node IDs
      */
+    @JsonProperty("nodeIds")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public Set<String> getNodeIds() {
         return Collections.unmodifiableSet(nodeIds);
     }

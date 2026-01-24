@@ -1,5 +1,6 @@
 package com.servicesgraph.core.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
@@ -50,6 +51,29 @@ public class Edge {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.source = Objects.requireNonNull(source, "source must not be null");
         this.target = Objects.requireNonNull(target, "target must not be null");
+    }
+
+    /**
+     * Jackson deserialization constructor.
+     *
+     * @param id       the unique identifier
+     * @param source   the source node ID
+     * @param target   the target node ID
+     * @param label    the edge label (optional)
+     * @param callType the call type (optional)
+     */
+    @JsonCreator
+    public Edge(
+            @JsonProperty("id") String id,
+            @JsonProperty("source") String source,
+            @JsonProperty("target") String target,
+            @JsonProperty("label") String label,
+            @JsonProperty("callType") String callType) {
+        this.id = Objects.requireNonNull(id, "id must not be null");
+        this.source = Objects.requireNonNull(source, "source must not be null");
+        this.target = Objects.requireNonNull(target, "target must not be null");
+        this.label = label;
+        this.callType = callType;
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.servicesgraph.core.model;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
@@ -80,6 +81,41 @@ public class Node {
         this.methodDescriptor = Objects.requireNonNull(methodDescriptor, "methodDescriptor must not be null");
         this.type = type != null ? type : NodeType.METHOD;
         this.useCases = new HashSet<>();
+    }
+
+    /**
+     * Jackson deserialization constructor.
+     *
+     * @param id               the unique identifier
+     * @param label            human-readable label
+     * @param className        the fully qualified class name
+     * @param methodName       the method name
+     * @param methodDescriptor the JVM method descriptor
+     * @param type             the node type
+     * @param useCases         the set of use case names
+     * @param sourceFile       the source file name (optional)
+     * @param lineNumber       the line number (optional)
+     */
+    @JsonCreator
+    public Node(
+            @JsonProperty("id") String id,
+            @JsonProperty("label") String label,
+            @JsonProperty("className") String className,
+            @JsonProperty("methodName") String methodName,
+            @JsonProperty("methodDescriptor") String methodDescriptor,
+            @JsonProperty("type") NodeType type,
+            @JsonProperty("useCases") Set<String> useCases,
+            @JsonProperty("sourceFile") String sourceFile,
+            @JsonProperty("lineNumber") Integer lineNumber) {
+        this.id = Objects.requireNonNull(id, "id must not be null");
+        this.label = Objects.requireNonNull(label, "label must not be null");
+        this.className = Objects.requireNonNull(className, "className must not be null");
+        this.methodName = Objects.requireNonNull(methodName, "methodName must not be null");
+        this.methodDescriptor = Objects.requireNonNull(methodDescriptor, "methodDescriptor must not be null");
+        this.type = type != null ? type : NodeType.METHOD;
+        this.useCases = useCases != null ? new HashSet<>(useCases) : new HashSet<>();
+        this.sourceFile = sourceFile;
+        this.lineNumber = lineNumber;
     }
 
     /**
