@@ -1,6 +1,23 @@
 <script setup lang="ts">
+/**
+ * Root App component - 3-column layout
+ * Sidebar (240px) | Graph (flexible) | Details Panel (320px)
+ */
+
+import { ref, computed } from 'vue'
 import GraphView from './components/GraphView.vue'
 import UseCaseSidebar from './components/UseCaseSidebar.vue'
+import NodeDetailsPanel from './components/NodeDetailsPanel.vue'
+import type { NodeData } from './types'
+
+// Reference to GraphView for accessing selectedNode
+const graphViewRef = ref<InstanceType<typeof GraphView> | null>(null)
+
+// Selected node from GraphView - reactive access via template ref
+// Note: defineExpose returns the ref itself, so we access .value to get the actual NodeData
+const selectedNode = computed<NodeData | null>(() => {
+  return graphViewRef.value?.selectedNode?.value ?? null
+})
 </script>
 
 <template>
@@ -10,8 +27,8 @@ import UseCaseSidebar from './components/UseCaseSidebar.vue'
     </header>
     <main class="app-main">
       <UseCaseSidebar />
-      <GraphView class="graph-container" />
-      <!-- Future: NodePanel for story 2.6 -->
+      <GraphView ref="graphViewRef" class="graph-container" />
+      <NodeDetailsPanel :selectedNode="selectedNode" />
     </main>
   </div>
 </template>

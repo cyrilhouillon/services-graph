@@ -1,0 +1,414 @@
+<script setup lang="ts">
+/**
+ * NodeDetailsPanel component - Displays selected node details
+ * Story 2.6: Navigate from Graph to Source Code
+ *
+ * Shows method signature, source location with copy-to-clipboard,
+ * node type, lines of code, and associated use cases.
+ */
+
+import { ref, computed, watch, onUnmounted } from 'vue'
+import { useGraph } from '@/composables/useGraph'
+import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
+import type { NodeData } from '@/types'
+
+interface Props {
+  selectedNode: NodeData | null
+}
+
+const props = defineProps<Props>()
+
+const { graph } = useGraph()
+
+// Copy state management
+const copied = ref(false)
+let copyTimeout: ReturnType<typeof setTimeout> | null = null
+
+// Full method signature computed from className.methodName()
+const fullSignature = computed(() => {
+  if (!props.selectedNode) return ''
+  const { className, methodName } = props.selectedNode
+  if (className && methodName) {
+    return `${className}.${methodName}()`
+  }
+  return props.selectedNode.label || ''
+})
+
+// Source location path in format file:line
+const sourceLocationPath = computed(() => {
+  if (!props.selectedNode?.sourceLocation) return null
+  const { file, line } = props.selectedNode.sourceLocation
+  return `${file}:${line}`
+})
+
+// Node type badge configuration
+const nodeTypeBadge = computed(() => {
+  const type = props.selectedNode?.type
+  switch (type) {
+    case 'ENTRY_POINT':
+      return { label: 'Entry Point', class: 'badge-entry' }
+    case 'OUTPUT_POINT':
+      return { label: 'Output Point', class: 'badge-output' }
+    case 'METHOD':
+      return { label: 'Method', class: 'badge-method' }
+    default:
+      return null
+  }
+})
+
+// Use case colors for this node
+const nodeUseCases = computed(() => {
+  if (!props.selectedNode?.useCases || !graph.value?.useCases) return []
+  return props.selectedNode.useCases.map(ucId => {
+    const uc = graph.value!.useCases?.find(u => u.id === ucId)
+    const index = graph.value!.useCases?.findIndex(u => u.id === ucId) ?? -1
+    return {
+      id: ucId,
+      name: uc?.name || ucId,
+      color: index >= 0 ? useCaseColors[index % useCaseColors.length] : UNASSIGNED_COLOR
+    }
+  })
+})
+
+// Copy source location to clipboard
+async function copyToClipboard(): Promise<void> {
+  if (!sourceLocationPath.value) return
+
+  try {
+    await navigator.clipboard.writeText(sourceLocationPath.value)
+    copied.value = true
+
+    if (copyTimeout) clearTimeout(copyTimeout)
+    copyTimeout = setTimeout(() => {
+      copied.value = false
+    }, 2000)
+  } catch (err) {
+    console.error('Failed to copy:', err)
+  }
+}
+
+// Reset copy state when node changes
+watch(() => props.selectedNode, () => {
+  copied.value = false
+  if (copyTimeout) {
+    clearTimeout(copyTimeout)
+    copyTimeout = null
+  }
+})
+
+// Cleanup timeout on component unmount to prevent memory leaks
+onUnmounted(() => {
+  if (copyTimeout) {
+    clearTimeout(copyTimeout)
+    copyTimeout = null
+  }
+})
+</script>
+
+<template>
+  <aside class="node-details-panel" aria-label="Node details">
+    <header class="panel-header">
+      <h2>Node Details</h2>
+    </header>
+
+    <!-- Empty state - no selection -->
+    <div v-if="!selectedNode" class="panel-empty">
+      <div class="empty-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 16v-4M12 8h.01"/>
+        </svg>
+      </div>
+      <p class="empty-title">No node selected</p>
+      <p class="empty-hint">Click a node in the graph to see its details</p>
+    </div>
+
+    <!-- Node details content -->
+    <div v-else class="panel-content">
+      <!-- Node type badge -->
+      <div v-if="nodeTypeBadge" class="node-type-section">
+        <span :class="['node-type-badge', nodeTypeBadge.class]">
+          {{ nodeTypeBadge.label }}
+        </span>
+      </div>
+
+      <!-- Method signature -->
+      <section class="detail-section">
+        <h3 class="section-title">Method Signature</h3>
+        <code class="method-signature">{{ fullSignature }}</code>
+      </section>
+
+      <!-- Source location -->
+      <section class="detail-section">
+        <h3 class="section-title">Source Location</h3>
+        <div v-if="sourceLocationPath" class="source-location">
+          <code class="source-path">{{ sourceLocationPath }}</code>
+          <button
+            class="copy-button"
+            :class="{ copied }"
+            @click="copyToClipboard"
+            :aria-label="copied ? 'Copied!' : 'Copy to clipboard'"
+          >
+            <!-- Copy icon -->
+            <svg v-if="!copied" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <!-- Checkmark icon -->
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </button>
+        </div>
+        <div v-else class="source-unavailable">
+          <span class="unavailable-text">Source location unavailable</span>
+          <span class="unavailable-hint">Compile with debug info (-g flag)</span>
+        </div>
+      </section>
+
+      <!-- Lines of code -->
+      <section v-if="selectedNode.loc" class="detail-section">
+        <h3 class="section-title">Lines of Code</h3>
+        <span class="loc-value">{{ selectedNode.loc }}</span>
+      </section>
+
+      <!-- Associated use cases -->
+      <section v-if="nodeUseCases.length > 0" class="detail-section">
+        <h3 class="section-title">Use Cases</h3>
+        <ul class="use-case-tags">
+          <li
+            v-for="uc in nodeUseCases"
+            :key="uc.id"
+            class="use-case-tag"
+          >
+            <span class="tag-color" :style="{ backgroundColor: uc.color }"></span>
+            <span class="tag-name">{{ uc.name }}</span>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.node-details-panel {
+  width: 320px;
+  min-width: 320px;
+  height: 100%;
+  background-color: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Empty state */
+.panel-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.empty-icon {
+  color: var(--color-text-muted);
+  opacity: 0.5;
+  margin-bottom: var(--space-4);
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.empty-hint {
+  margin: var(--space-2) 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* Content */
+.panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+/* Node type badge */
+.node-type-section {
+  margin-bottom: var(--space-4);
+}
+
+.node-type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.badge-entry {
+  background-color: color-mix(in srgb, var(--color-success) 15%, transparent);
+  color: var(--color-success);
+}
+
+.badge-output {
+  background-color: color-mix(in srgb, var(--color-warning) 15%, transparent);
+  color: var(--color-warning);
+}
+
+.badge-method {
+  background-color: color-mix(in srgb, var(--color-text-muted) 15%, transparent);
+  color: var(--color-text-muted);
+}
+
+/* Detail sections */
+.detail-section {
+  margin-bottom: var(--space-4);
+}
+
+.section-title {
+  margin: 0 0 var(--space-2);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+}
+
+/* Method signature */
+.method-signature {
+  display: block;
+  padding: var(--space-3);
+  background-color: var(--color-canvas);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text);
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+/* Source location */
+.source-location {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background-color: var(--color-canvas);
+  border-radius: var(--radius);
+}
+
+.source-path {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-info);
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+.copy-button {
+  flex-shrink: 0;
+  padding: var(--space-1);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.copy-button:hover {
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text);
+}
+
+.copy-button:focus-visible {
+  outline: 2px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+.copy-button.copied {
+  color: var(--color-success);
+}
+
+/* Source unavailable */
+.source-unavailable {
+  padding: var(--space-3);
+  background-color: var(--color-canvas);
+  border-radius: var(--radius);
+}
+
+.unavailable-text {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.unavailable-hint {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  opacity: 0.7;
+}
+
+/* Lines of code */
+.loc-value {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+/* Use case tags */
+.use-case-tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.use-case-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px 8px;
+  background-color: var(--color-canvas);
+  border-radius: 12px;
+}
+
+.tag-color {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tag-name {
+  font-size: 12px;
+  color: var(--color-text);
+}
+</style>
