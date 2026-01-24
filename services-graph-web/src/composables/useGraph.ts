@@ -1,6 +1,9 @@
 /**
  * Composable for fetching and managing graph data
  * Per ADR-019: Use composables pattern for state management
+ *
+ * Uses singleton pattern to share state across all components
+ * that call useGraph() - prevents duplicate API calls.
  */
 
 import { ref, onMounted, type Ref } from 'vue'
@@ -31,28 +34,26 @@ export interface UseGraphReturn {
   refresh: () => Promise<void>
 }
 
+// Singleton state - shared across all components using useGraph()
+const graph = ref<Graph | null>(null)
+const loading = ref(false)
+const error = ref<Error | null>(null)
+let fetchPromise: Promise<void> | null = null
+let hasFetched = false
+
 /**
- * Fetches and manages the dependency graph from the API.
- *
- * @returns Reactive state for graph, loading, error, and refresh function
- *
- * @example
- * ```vue
- * <script setup lang="ts">
- * import { useGraph } from '@/composables/useGraph'
- * const { graph, loading, error, refresh } = useGraph()
- * </script>
- * ```
+ * Fetch graph data from API (internal, deduped)
  */
-export function useGraph(): UseGraphReturn {
-  const graph = ref<Graph | null>(null)
-  const loading = ref(false)
-  const error = ref<Error | null>(null)
+async function fetchGraph(): Promise<void> {
+  // If already fetching, return existing promise to dedupe
+  if (fetchPromise) {
+    return fetchPromise
+  }
 
-  async function fetchGraph(): Promise<void> {
-    loading.value = true
-    error.value = null
+  loading.value = true
+  error.value = null
 
+  fetchPromise = (async () => {
     try {
       const response = await fetch('/api/graph')
 
@@ -80,11 +81,34 @@ export function useGraph(): UseGraphReturn {
       graph.value = null
     } finally {
       loading.value = false
+      fetchPromise = null
+      hasFetched = true
     }
-  }
+  })()
 
+  return fetchPromise
+}
+
+/**
+ * Fetches and manages the dependency graph from the API.
+ * Uses singleton pattern - all components share the same state.
+ *
+ * @returns Reactive state for graph, loading, error, and refresh function
+ *
+ * @example
+ * ```vue
+ * <script setup lang="ts">
+ * import { useGraph } from '@/composables/useGraph'
+ * const { graph, loading, error, refresh } = useGraph()
+ * </script>
+ * ```
+ */
+export function useGraph(): UseGraphReturn {
   onMounted(() => {
-    void fetchGraph()
+    // Only fetch if not already fetched or fetching
+    if (!hasFetched && !fetchPromise) {
+      void fetchGraph()
+    }
   })
 
   return {
@@ -93,4 +117,16 @@ export function useGraph(): UseGraphReturn {
     error,
     refresh: fetchGraph
   }
+}
+
+/**
+ * Reset graph state - useful for testing
+ * @internal
+ */
+export function _resetGraphState(): void {
+  graph.value = null
+  loading.value = false
+  error.value = null
+  fetchPromise = null
+  hasFetched = false
 }

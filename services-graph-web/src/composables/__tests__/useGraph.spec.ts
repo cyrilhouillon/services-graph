@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { useGraph } from '../useGraph'
+import { useGraph, _resetGraphState } from '../useGraph'
 import type { Graph } from '@/types'
 
 // Test wrapper component that uses the composable
@@ -55,6 +55,7 @@ describe('useGraph', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    _resetGraphState() // Reset singleton state between tests
   })
 
   afterEach(() => {

@@ -1,0 +1,236 @@
+<script setup lang="ts">
+/**
+ * UseCaseSidebar component - Display list of use cases
+ * Implements Story 2.5: Display Use Case List in Sidebar
+ */
+
+import { computed } from 'vue'
+import { useGraph } from '@/composables/useGraph'
+import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
+import type { UseCaseData } from '@/types'
+
+const { graph, loading, error } = useGraph()
+
+// Sorted use cases (alphabetically by name)
+const sortedUseCases = computed<UseCaseData[]>(() => {
+  if (!graph.value?.useCases) return []
+  return [...graph.value.useCases].sort((a, b) =>
+    a.name.localeCompare(b.name)
+  )
+})
+
+// Count of non-annotated nodes
+const unassignedCount = computed<number>(() => {
+  if (!graph.value?.elements?.nodes) return 0
+  return graph.value.elements.nodes.filter(
+    node => !node.data.useCases || node.data.useCases.length === 0
+  ).length
+})
+
+// Check if graph is loaded but has no use cases and no unassigned nodes
+const hasNoUseCases = computed<boolean>(() => {
+  return graph.value !== null &&
+    sortedUseCases.value.length === 0 &&
+    unassignedCount.value === 0
+})
+
+/**
+ * Get color for use case by its position in the original array (matches graph nodes)
+ */
+function getUseCaseColor(useCaseId: string): string {
+  if (!graph.value?.useCases) return UNASSIGNED_COLOR
+  const index = graph.value.useCases.findIndex(uc => uc.id === useCaseId)
+  return index >= 0 ? useCaseColors[index % useCaseColors.length] : UNASSIGNED_COLOR
+}
+</script>
+
+<template>
+  <aside class="use-case-sidebar" aria-label="Use case navigation">
+    <header class="sidebar-header">
+      <h2>Use Cases</h2>
+    </header>
+
+    <!-- Loading state -->
+    <div v-if="loading" class="sidebar-loading" aria-busy="true" aria-label="Loading use cases">
+      <div class="skeleton-item" v-for="i in 4" :key="i"></div>
+    </div>
+
+    <!-- Error state - API failed -->
+    <div v-else-if="error" class="sidebar-error">
+      <p class="error-title">Failed to load</p>
+      <p class="error-message">{{ error.message }}</p>
+    </div>
+
+    <!-- Empty state - no graph loaded (404) -->
+    <div v-else-if="!graph" class="sidebar-empty">
+      <p>No graph loaded</p>
+      <p class="text-muted">Run <code>sg analyze</code> to generate</p>
+    </div>
+
+    <!-- Empty state - graph loaded but no use cases defined -->
+    <div v-else-if="hasNoUseCases" class="sidebar-empty">
+      <p>No use cases found</p>
+      <p class="text-muted">Add <code>@UseCase</code> annotations to your entry points</p>
+    </div>
+
+    <!-- Use case list -->
+    <ul v-else class="use-case-list" role="list" aria-label="Use cases">
+      <li
+        v-for="uc in sortedUseCases"
+        :key="uc.id"
+        class="use-case-item"
+        role="listitem"
+      >
+        <span
+          class="use-case-color"
+          :style="{ backgroundColor: getUseCaseColor(uc.id) }"
+          aria-hidden="true"
+        ></span>
+        <span class="use-case-name">{{ uc.name }}</span>
+        <span class="use-case-count">{{ uc.nodeIds.length }}</span>
+      </li>
+
+      <!-- Non-annotated section -->
+      <li v-if="unassignedCount > 0" class="use-case-item unassigned" role="listitem">
+        <span class="use-case-color" :style="{ backgroundColor: UNASSIGNED_COLOR }" aria-hidden="true"></span>
+        <span class="use-case-name">Unassigned</span>
+        <span class="use-case-count">{{ unassignedCount }}</span>
+      </li>
+    </ul>
+  </aside>
+</template>
+
+<style scoped>
+.use-case-sidebar {
+  width: 240px;
+  min-width: 240px;
+  height: 100%;
+  background-color: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sidebar-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.use-case-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.use-case-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  /* Note: cursor:pointer removed - click interaction will be added in Story 3.1 (filtering) */
+  transition: background-color 0.15s ease;
+}
+
+.use-case-item:hover {
+  background-color: var(--color-surface-elevated);
+}
+
+.use-case-item.unassigned {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.use-case-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.use-case-name {
+  flex: 1;
+  font-size: 13px;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.use-case-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* Loading skeleton */
+.sidebar-loading {
+  padding: var(--space-2);
+}
+
+.skeleton-item {
+  height: 36px;
+  background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-elevated) 50%, var(--color-surface) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 6px;
+  margin-bottom: var(--space-2);
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Error state */
+.sidebar-error {
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.error-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-error);
+  margin-bottom: var(--space-2);
+}
+
+.error-message {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-muted);
+  word-break: break-word;
+}
+
+/* Empty state */
+.sidebar-empty {
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.sidebar-empty code {
+  background-color: var(--color-surface-elevated);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.text-muted {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  margin-top: var(--space-2);
+}
+</style>

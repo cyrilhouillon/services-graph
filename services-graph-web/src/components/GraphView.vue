@@ -8,20 +8,11 @@ import cytoscape, { type Core, type Stylesheet, type EventObject } from 'cytosca
 import fcose from 'cytoscape-fcose'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
+import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { Graph, NodeData } from '@/types'
 
 // Register fcose layout extension
 cytoscape.use(fcose)
-
-// Use case colors from UX Design Specification
-const useCaseColors = [
-  '#3fb950', // Green - UC 1
-  '#58a6ff', // Blue - UC 2
-  '#a371f7', // Purple - UC 3
-  '#d29922', // Orange - UC 4
-  '#f778ba', // Pink - UC 5
-  '#39c5cf'  // Cyan - UC 6
-]
 
 // Cytoscape stylesheet
 const cytoscapeStyles: Stylesheet[] = [
@@ -123,10 +114,10 @@ const tooltipStyle = computed(() => ({
  */
 function getNodeColor(useCases: string[] | undefined): string {
   if (!useCases || useCases.length === 0) {
-    return '#6e7681' // Gray for non-annotated
+    return UNASSIGNED_COLOR
   }
   const firstUC = useCases[0]
-  return useCaseColorMap.value.get(firstUC) ?? '#6e7681'
+  return useCaseColorMap.value.get(firstUC) ?? UNASSIGNED_COLOR
 }
 
 /**

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GraphView from './components/GraphView.vue'
+import UseCaseSidebar from './components/UseCaseSidebar.vue'
 </script>
 
 <template>
@@ -8,7 +9,9 @@ import GraphView from './components/GraphView.vue'
       <h1>services-graph</h1>
     </header>
     <main class="app-main">
-      <GraphView />
+      <UseCaseSidebar />
+      <GraphView class="graph-container" />
+      <!-- Future: NodePanel for story 2.6 -->
     </main>
   </div>
 </template>
@@ -34,7 +37,12 @@ import GraphView from './components/GraphView.vue'
 .app-main {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+.graph-container {
+  flex: 1;
+  min-width: 0; /* Prevent flex overflow */
 }
 </style>

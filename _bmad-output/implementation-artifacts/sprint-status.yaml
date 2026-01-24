@@ -63,7 +63,7 @@ development_status:
   2-2-implement-rest-api-for-graph-data: done
   2-3-create-cli-serve-command: done
   2-4-display-graph-with-cytoscapejs: done
-  2-5-display-use-case-list-in-sidebar: backlog
+  2-5-display-use-case-list-in-sidebar: done
   2-6-navigate-from-graph-to-source-code: backlog
   epic-2-retrospective: optional
 

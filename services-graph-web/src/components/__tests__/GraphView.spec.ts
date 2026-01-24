@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import type { Graph } from '@/types'
+import { _resetGraphState } from '@/composables/useGraph'
 
 // Create fresh mock for each test
 function createCyMock() {
@@ -82,6 +83,7 @@ const mockGraph: Graph = {
 describe('GraphView', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    _resetGraphState() // Reset singleton state between tests
     // Reset the mock instance for each test
     cyMock = createCyMock()
   })
