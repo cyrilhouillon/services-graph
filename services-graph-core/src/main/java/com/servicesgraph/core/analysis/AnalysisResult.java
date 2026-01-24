@@ -99,6 +99,15 @@ public class AnalysisResult {
     }
 
     /**
+     * Returns the number of use cases discovered during analysis.
+     *
+     * @return the use case count
+     */
+    public int getUseCaseCount() {
+        return graph.getUseCaseCount();
+    }
+
+    /**
      * Returns the list of warning messages.
      *
      * <p>Warnings are generated for non-fatal issues like malformed class files
@@ -137,7 +146,8 @@ public class AnalysisResult {
         StringBuilder sb = new StringBuilder();
         sb.append(classCount).append(" classes, ");
         sb.append(getMethodCount()).append(" methods, ");
-        sb.append(getEdgeCount()).append(" edges");
+        sb.append(getEdgeCount()).append(" edges, ");
+        sb.append(getUseCaseCount()).append(" use cases");
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");
         }

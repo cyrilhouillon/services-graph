@@ -3,6 +3,7 @@ package com.servicesgraph.core.analysis;
 import com.servicesgraph.core.model.Edge;
 import com.servicesgraph.core.model.Node;
 import com.servicesgraph.core.model.NodeType;
+import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.Handle;
@@ -65,6 +66,24 @@ public class ClassAnalyzer {
     private static final int PARSE_FLAGS = ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES;
 
     /**
+     * Annotation descriptor for @UseCase.
+     */
+    private static final String USECASE_DESCRIPTOR = "Lcom/servicesgraph/annotations/UseCase;";
+
+    /**
+     * Annotation descriptor for @UseCases (repeatable container).
+     */
+    private static final String USECASES_DESCRIPTOR = "Lcom/servicesgraph/annotations/UseCases;";
+
+    private static boolean isUseCaseAnnotation(String descriptor) {
+        return USECASE_DESCRIPTOR.equals(descriptor);
+    }
+
+    private static boolean isUseCasesContainerAnnotation(String descriptor) {
+        return USECASES_DESCRIPTOR.equals(descriptor);
+    }
+
+    /**
      * Creates a new ClassAnalyzer.
      */
     public ClassAnalyzer() {
@@ -97,6 +116,7 @@ public class ClassAnalyzer {
         private String className;
         private final List<Node> nodes = new ArrayList<>();
         private final List<Edge> edges = new ArrayList<>();
+        private final List<String> classLevelUseCases = new ArrayList<>();
 
         ClassAnalyzerVisitor() {
             super(Opcodes.ASM9);
@@ -111,6 +131,17 @@ public class ClassAnalyzer {
         }
 
         @Override
+        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            if (isUseCaseAnnotation(descriptor)) {
+                return new UseCaseAnnotationVisitor(classLevelUseCases);
+            }
+            if (isUseCasesContainerAnnotation(descriptor)) {
+                return new UseCasesContainerVisitor(classLevelUseCases);
+            }
+            return super.visitAnnotation(descriptor, visible);
+        }
+
+        @Override
         public MethodVisitor visitMethod(int access, String name, String descriptor,
                                           String signature, String[] exceptions) {
             // Create Node for this method
@@ -121,8 +152,8 @@ public class ClassAnalyzer {
 
             log.debug("  Method: {}.{}{}", className, name, descriptor);
 
-            // Return MethodVisitor to capture calls made by this method
-            return new MethodCallVisitor(Opcodes.ASM9, nodeId, edges);
+            // Return MethodVisitor to capture calls and annotations for this method
+            return new MethodCallVisitor(Opcodes.ASM9, nodeId, edges, node, classLevelUseCases);
         }
 
         Result getResult() {
@@ -131,17 +162,34 @@ public class ClassAnalyzer {
     }
 
     /**
-     * ASM MethodVisitor implementation that captures method invocations.
+     * ASM MethodVisitor implementation that captures method invocations and annotations.
      */
     private static class MethodCallVisitor extends MethodVisitor {
 
         private final String callerNodeId;
         private final List<Edge> edges;
+        private final Node node;
+        private final List<String> classLevelUseCases;
+        private final List<String> methodUseCases = new ArrayList<>();
 
-        MethodCallVisitor(int api, String nodeId, List<Edge> edges) {
+        MethodCallVisitor(int api, String nodeId, List<Edge> edges,
+                          Node node, List<String> classLevelUseCases) {
             super(api);
             this.callerNodeId = nodeId;
             this.edges = edges;
+            this.node = node;
+            this.classLevelUseCases = classLevelUseCases;
+        }
+
+        @Override
+        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            if (isUseCaseAnnotation(descriptor)) {
+                return new UseCaseAnnotationVisitor(methodUseCases);
+            }
+            if (isUseCasesContainerAnnotation(descriptor)) {
+                return new UseCasesContainerVisitor(methodUseCases);
+            }
+            return super.visitAnnotation(descriptor, visible);
         }
 
         @Override
@@ -196,6 +244,23 @@ public class ClassAnalyzer {
             }
         }
 
+        @Override
+        public void visitEnd() {
+            // Merge class-level and method-level use cases into node
+            for (String useCase : classLevelUseCases) {
+                node.addUseCase(useCase);
+            }
+            for (String useCase : methodUseCases) {
+                node.addUseCase(useCase);
+            }
+            // Log summary at debug level (not per-item to avoid performance overhead)
+            if (log.isDebugEnabled() && (!classLevelUseCases.isEmpty() || !methodUseCases.isEmpty())) {
+                log.debug("    UseCases: {} class-level, {} method-level",
+                        classLevelUseCases.size(), methodUseCases.size());
+            }
+            super.visitEnd();
+        }
+
         /**
          * Converts an ASM opcode to a human-readable call type string.
          *
@@ -210,6 +275,57 @@ public class ClassAnalyzer {
                 case Opcodes.INVOKEINTERFACE -> "INVOKEINTERFACE";
                 default -> "UNKNOWN_" + opcode;
             };
+        }
+    }
+
+    /**
+     * ASM AnnotationVisitor that extracts the value from a single @UseCase annotation.
+     */
+    private static class UseCaseAnnotationVisitor extends AnnotationVisitor {
+
+        private final List<String> useCases;
+
+        UseCaseAnnotationVisitor(List<String> useCases) {
+            super(Opcodes.ASM9);
+            this.useCases = useCases;
+        }
+
+        @Override
+        public void visit(String name, Object value) {
+            // For @UseCase, "value" attribute contains the use case name
+            if ("value".equals(name) && value instanceof String useCaseName) {
+                useCases.add(useCaseName);
+            }
+        }
+    }
+
+    /**
+     * ASM AnnotationVisitor that extracts values from @UseCases container annotation.
+     * This handles the repeatable annotation pattern where multiple @UseCase annotations
+     * are wrapped in a @UseCases container.
+     */
+    private static class UseCasesContainerVisitor extends AnnotationVisitor {
+
+        private final List<String> useCases;
+
+        UseCasesContainerVisitor(List<String> useCases) {
+            super(Opcodes.ASM9);
+            this.useCases = useCases;
+        }
+
+        @Override
+        public AnnotationVisitor visitArray(String name) {
+            // @UseCases has a "value" array of @UseCase annotations
+            if ("value".equals(name)) {
+                return new AnnotationVisitor(Opcodes.ASM9) {
+                    @Override
+                    public AnnotationVisitor visitAnnotation(String name, String descriptor) {
+                        // Each element in the array is a @UseCase annotation
+                        return new UseCaseAnnotationVisitor(useCases);
+                    }
+                };
+            }
+            return super.visitArray(name);
         }
     }
 

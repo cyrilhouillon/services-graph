@@ -2,8 +2,10 @@ package com.servicesgraph.core.analysis;
 
 import com.servicesgraph.core.model.Graph;
 import com.servicesgraph.core.model.Node;
+import com.servicesgraph.core.model.UseCase;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -145,7 +147,7 @@ class BytecodeAnalyzerIntegrationTest {
         assertThat(result.hasWarnings()).isFalse();
 
         // Log summary for visibility
-        System.out.println("Integration test analysis: " + result.getSummary());
+        // Removed debug output:("Integration test analysis: " + result.getSummary());
     }
 
     @Test
@@ -181,7 +183,7 @@ class BytecodeAnalyzerIntegrationTest {
         // Should have edges (method calls)
         assertThat(result.getEdgeCount()).isGreaterThan(0);
 
-        System.out.println("Core module analysis: " + result.getSummary());
+        // Removed debug output:("Core module analysis: " + result.getSummary());
     }
 
     @Test
@@ -212,5 +214,101 @@ class BytecodeAnalyzerIntegrationTest {
         assertThat(hasEdgesFromBytecodeAnalyzer)
                 .as("Should have edges from BytecodeAnalyzer methods")
                 .isTrue();
+    }
+
+    @Nested
+    @DisplayName("UseCase Integration Tests")
+    class UseCaseIntegrationTests {
+
+        @Test
+        @DisplayName("Should extract use cases from annotated test fixtures")
+        void should_extract_use_cases_from_test_fixtures() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            // Test classes are in target/test-classes
+            Path testClassesDir = projectRoot.resolve("services-graph-core/target/test-classes");
+            assumeThat(Files.isDirectory(testClassesDir))
+                    .as("test-classes directory available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(testClassesDir);
+
+            // Then
+            Graph graph = result.getGraph();
+
+            // Should have discovered use cases from test fixtures
+            assertThat(result.getUseCaseCount()).isGreaterThan(0);
+
+            // Should have specific use cases from AnnotatedService
+            assertThat(graph.getUseCase("OrderCreation")).isPresent();
+            assertThat(graph.getUseCase("OrderModification")).isPresent();
+            assertThat(graph.getUseCase("InternalProcess")).isPresent();  // From private method
+
+            // Should have use cases from AnnotatedClass
+            assertThat(graph.getUseCase("UserManagement")).isPresent();
+            assertThat(graph.getUseCase("SpecificUseCase")).isPresent();
+        }
+
+        @Test
+        @DisplayName("Should register nodes in UseCase objects")
+        void should_register_nodes_in_use_case_objects() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path testClassesDir = projectRoot.resolve("services-graph-core/target/test-classes");
+            assumeThat(Files.isDirectory(testClassesDir))
+                    .as("test-classes directory available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(testClassesDir);
+
+            // Then
+            Graph graph = result.getGraph();
+
+            // OrderCreation use case should have nodes
+            Optional<UseCase> orderCreation = graph.getUseCase("OrderCreation");
+            assertThat(orderCreation).isPresent();
+            assertThat(orderCreation.get().getNodeCount()).isGreaterThan(0);
+
+            // UserManagement should have multiple nodes (inherited to all methods)
+            // AnnotatedClass has 5 members: <init>, inheritedUseCase, methodAndClassUseCase, privateMethod, staticMethod
+            Optional<UseCase> userManagement = graph.getUseCase("UserManagement");
+            assertThat(userManagement).isPresent();
+            assertThat(userManagement.get().getNodeCount())
+                    .as("AnnotatedClass has 5 members that inherit UserManagement use case")
+                    .isGreaterThanOrEqualTo(5);
+        }
+
+        @Test
+        @DisplayName("Should include use case count in analysis summary")
+        void should_include_use_case_count_in_summary() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path testClassesDir = projectRoot.resolve("services-graph-core/target/test-classes");
+            assumeThat(Files.isDirectory(testClassesDir))
+                    .as("test-classes directory available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(testClassesDir);
+
+            // Then
+            String summary = result.getSummary();
+            assertThat(summary).contains("use cases");
+            assertThat(result.getUseCaseCount()).isGreaterThan(0);
+        }
     }
 }

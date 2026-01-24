@@ -3,6 +3,7 @@ package com.servicesgraph.core.analysis;
 import com.servicesgraph.core.model.Edge;
 import com.servicesgraph.core.model.Graph;
 import com.servicesgraph.core.model.Node;
+import com.servicesgraph.core.model.UseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -185,6 +186,9 @@ public class BytecodeAnalyzer {
             if (!graph.containsNode(node.getId())) {
                 graph.addNode(node);
             }
+
+            // Register node with its use cases
+            registerNodeUseCases(node, graph);
         }
 
         // Add edges (target nodes may not exist if they're external)
@@ -193,6 +197,32 @@ public class BytecodeAnalyzer {
         }
 
         resultBuilder.incrementClassCount();
+    }
+
+    /**
+     * Registers a node's use cases in the graph.
+     *
+     * <p>For each use case annotation found on the node, this method ensures
+     * a UseCase object exists in the graph and registers the node as belonging
+     * to that use case.</p>
+     *
+     * @param node  the node with potential use case annotations
+     * @param graph the graph to register use cases in
+     */
+    private void registerNodeUseCases(Node node, Graph graph) {
+        for (String useCaseName : node.getUseCases()) {
+            // Get existing UseCase or create new one
+            UseCase useCase = graph.getUseCase(useCaseName)
+                    .orElseGet(() -> {
+                        UseCase uc = new UseCase(useCaseName);
+                        graph.addUseCase(uc);
+                        log.debug("Created UseCase: {}", useCaseName);
+                        return uc;
+                    });
+
+            // Register node as belonging to this use case
+            useCase.addNodeId(node.getId());
+        }
     }
 
     /**

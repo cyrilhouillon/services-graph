@@ -430,4 +430,236 @@ class ClassAnalyzerTest {
             list.stream().map(String::toUpperCase).toList();
         }
     }
+
+    @Nested
+    @DisplayName("UseCase Annotation Extraction")
+    class UseCaseAnnotationExtraction {
+
+        @Test
+        void should_extract_single_usecase_annotation_from_method() throws IOException {
+            // Given - class with @UseCase annotation on method
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedService.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - createOrder method should have "OrderCreation" use case
+            Node createOrderNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("createOrder"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(createOrderNode.getUseCases())
+                    .containsExactly("OrderCreation");
+        }
+
+        @Test
+        void should_extract_multiple_usecase_annotations_from_method() throws IOException {
+            // Given - class with repeatable @UseCase annotations
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedService.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - validateOrder method should have both use cases
+            Node validateOrderNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("validateOrder"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(validateOrderNode.getUseCases())
+                    .containsExactlyInAnyOrder("OrderCreation", "OrderModification");
+        }
+
+        @Test
+        void should_return_empty_usecases_when_method_has_no_annotation() throws IOException {
+            // Given - class with method without @UseCase
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedService.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - noAnnotation method should have empty use cases
+            Node noAnnotationNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("noAnnotation"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(noAnnotationNode.getUseCases()).isEmpty();
+        }
+
+        @Test
+        void should_extract_usecase_from_private_method() throws IOException {
+            // Given - class with @UseCase on private method
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedService.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - privateMethod should have "InternalProcess" use case
+            Node privateMethodNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("privateMethod"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(privateMethodNode.getUseCases())
+                    .containsExactly("InternalProcess");
+        }
+
+        @Test
+        void should_inherit_class_level_usecase_to_all_methods() throws IOException {
+            // Given - class with class-level @UseCase("UserManagement")
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - inheritedUseCase method should have "UserManagement"
+            Node inheritedNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("inheritedUseCase"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(inheritedNode.getUseCases())
+                    .containsExactly("UserManagement");
+        }
+
+        @Test
+        void should_merge_class_level_and_method_level_usecases() throws IOException {
+            // Given - class with @UseCase on both class and method
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - methodAndClassUseCase should have BOTH use cases
+            Node mergedNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("methodAndClassUseCase"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(mergedNode.getUseCases())
+                    .containsExactlyInAnyOrder("UserManagement", "SpecificUseCase");
+        }
+
+        @Test
+        void should_inherit_class_level_usecase_to_private_methods() throws IOException {
+            // Given - class with class-level @UseCase
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - private method should also inherit class-level use case
+            Node privateNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("privateMethod"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(privateNode.getUseCases())
+                    .containsExactly("UserManagement");
+        }
+
+        @Test
+        void should_inherit_class_level_usecase_to_static_methods() throws IOException {
+            // Given - class with class-level @UseCase
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - static method should also inherit class-level use case
+            Node staticNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("staticMethod"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(staticNode.getUseCases())
+                    .containsExactly("UserManagement");
+        }
+
+        @Test
+        void should_inherit_class_level_usecase_to_constructor() throws IOException {
+            // Given - class with class-level @UseCase
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.AnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - constructor should also inherit class-level use case
+            Node constructorNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("<init>"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(constructorNode.getUseCases())
+                    .containsExactly("UserManagement");
+        }
+
+        @Test
+        void should_accept_empty_string_when_usecase_value_is_empty() throws IOException {
+            // Given - class with @UseCase("") empty string annotation
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.EmptyUseCaseClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - method should have empty string as use case name (valid edge case)
+            Node methodNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("methodWithEmptyUseCase"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(methodNode.getUseCases())
+                    .containsExactly("");
+        }
+
+        @Test
+        void should_inherit_multiple_usecases_when_class_has_repeatable_annotations() throws IOException {
+            // Given - class with multiple @UseCase annotations at class level
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.MultiAnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - method should inherit both class-level use cases
+            Node methodNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("methodInheritsMultiple"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(methodNode.getUseCases())
+                    .containsExactlyInAnyOrder("ClassUseCaseA", "ClassUseCaseB");
+        }
+
+        @Test
+        void should_merge_all_usecases_when_class_and_method_both_have_multiple() throws IOException {
+            // Given - class with multiple @UseCase at class level and method has one more
+            byte[] bytecode = loadClassBytecode(
+                    com.servicesgraph.core.analysis.testfixtures.MultiAnnotatedClass.class);
+
+            // When
+            ClassAnalyzer.Result result = classAnalyzer.analyze(bytecode);
+
+            // Then - method should have all three use cases merged
+            Node methodNode = result.getNodes().stream()
+                    .filter(n -> n.getMethodName().equals("methodAddsToClassLevel"))
+                    .findFirst()
+                    .orElseThrow();
+
+            assertThat(methodNode.getUseCases())
+                    .containsExactlyInAnyOrder("ClassUseCaseA", "ClassUseCaseB", "MethodSpecific");
+        }
+    }
 }
