@@ -1,0 +1,63 @@
+/**
+ * Global styles for services-graph
+ * Per UX Design Specification - GitHub Soft Dark theme
+ */
+
+:root {
+  /* Dark theme (default) */
+  --color-canvas: #0d1117;
+  --color-surface: #161b22;
+  --color-surface-elevated: #1f2428;
+  --color-border: #30363d;
+  --color-text: #c9d1d9;
+  --color-text-muted: #8b949e;
+
+  /* Use case accent colors */
+  --color-uc-1: #3fb950;
+  --color-uc-2: #58a6ff;
+  --color-uc-3: #a371f7;
+  --color-uc-4: #d29922;
+  --color-uc-5: #f778ba;
+  --color-uc-6: #39c5cf;
+  --color-uc-none: #6e7681;
+
+  /* Semantic colors */
+  --color-success: #3fb950;
+  --color-warning: #d29922;
+  --color-error: #f85149;
+  --color-info: #58a6ff;
+
+  /* Typography */
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-sans: 'Inter', system-ui, sans-serif;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Border radius */
+  --radius: 6px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}

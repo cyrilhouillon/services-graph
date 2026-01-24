@@ -1,0 +1,49 @@
+/**
+ * Graph type definitions matching Cytoscape.js format
+ * Per ADR-016 from architecture.md
+ */
+
+export interface NodeData {
+  id: string
+  label: string
+  type?: 'entryPoint' | 'method' | 'outputPoint'
+  useCaseIds?: string[]
+  loc?: number // Lines of code
+  sourceLocation?: {
+    file: string
+    line: number
+  }
+}
+
+export interface Node {
+  data: NodeData
+}
+
+export interface EdgeData {
+  id: string
+  source: string
+  target: string
+  type?: 'call' | 'inject'
+}
+
+export interface Edge {
+  data: EdgeData
+}
+
+export interface GraphElements {
+  nodes: Node[]
+  edges: Edge[]
+}
+
+export interface GraphMetadata {
+  projectName?: string
+  analyzedAt?: string
+  useCaseCount?: number
+  nodeCount?: number
+  edgeCount?: number
+}
+
+export interface Graph {
+  elements: GraphElements
+  metadata?: GraphMetadata
+}

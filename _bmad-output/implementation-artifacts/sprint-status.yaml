@@ -58,8 +58,8 @@ development_status:
   # Epic 2: Web Visualization & Basic Exploration
   # FRs: FR10, FR12, FR14, FR25
   # ============================================================
-  epic-2: backlog
-  2-1-initialize-vue-3-vite-frontend-project: backlog
+  epic-2: in-progress
+  2-1-initialize-vue-3-vite-frontend-project: done
   2-2-implement-rest-api-for-graph-data: backlog
   2-3-create-cli-serve-command: backlog
   2-4-display-graph-with-cytoscapejs: backlog
