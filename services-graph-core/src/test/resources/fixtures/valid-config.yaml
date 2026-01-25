@@ -1,0 +1,7 @@
+entryPoints:
+  exclude:
+    - "*Test"
+    - "*Config"
+  forceInclude:
+    - "*Controller.*"
+    - "*Resource.*"

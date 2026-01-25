@@ -405,6 +405,93 @@ class AnalyzeCommandTest {
     }
 
     // ========================================================================
+    // Config loading (Story 4.2)
+    // ========================================================================
+
+    @Test
+    void should_succeed_when_config_file_exists_in_project_root() throws Exception {
+        // Given: A project with a .services-graph.yaml config file
+        Path projectPath = createProjectWithClasses();
+        Path configFile = projectPath.resolve(".services-graph.yaml");
+        Files.writeString(configFile, """
+                entryPoints:
+                  exclude:
+                    - "*Test"
+                  forceInclude:
+                    - "*Controller.*"
+                """);
+
+        AnalyzeCommand command = createCommand();
+        command.setProjectPath(projectPath);
+
+        // When
+        int exitCode = command.call();
+
+        // Then: Analysis succeeds with config loaded
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(outContent.toString()).contains("Analysis complete:");
+    }
+
+    @Test
+    void should_succeed_when_explicit_config_path_specified() throws Exception {
+        // Given: A project and an explicit config file outside project root
+        Path projectPath = createProjectWithClasses();
+        Path customConfig = tempDir.resolve("custom-config.yaml");
+        Files.writeString(customConfig, """
+                entryPoints:
+                  exclude:
+                    - "*IT"
+                """);
+
+        AnalyzeCommand command = createCommand();
+        command.setProjectPath(projectPath);
+        command.setConfigPath(customConfig);
+
+        // When
+        int exitCode = command.call();
+
+        // Then
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(outContent.toString()).contains("Analysis complete:");
+    }
+
+    @Test
+    void should_succeed_when_explicit_config_path_not_found() throws Exception {
+        // Given: A project with --config pointing to a non-existent file
+        Path projectPath = createProjectWithClasses();
+        Path missingConfig = tempDir.resolve("nonexistent.yaml");
+
+        AnalyzeCommand command = createCommand();
+        command.setProjectPath(projectPath);
+        command.setConfigPath(missingConfig);
+
+        // When: Should gracefully fall back to defaults
+        int exitCode = command.call();
+
+        // Then
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(outContent.toString()).contains("Analysis complete:");
+    }
+
+    @Test
+    void should_succeed_when_config_file_is_malformed() throws Exception {
+        // Given: A project with a malformed .services-graph.yaml
+        Path projectPath = createProjectWithClasses();
+        Path configFile = projectPath.resolve(".services-graph.yaml");
+        Files.writeString(configFile, "entryPoints: [not: valid: yaml: {{");
+
+        AnalyzeCommand command = createCommand();
+        command.setProjectPath(projectPath);
+
+        // When: Should gracefully fall back to defaults
+        int exitCode = command.call();
+
+        // Then
+        assertThat(exitCode).isEqualTo(0);
+        assertThat(outContent.toString()).contains("Analysis complete:");
+    }
+
+    // ========================================================================
     // Helper methods
     // ========================================================================
 

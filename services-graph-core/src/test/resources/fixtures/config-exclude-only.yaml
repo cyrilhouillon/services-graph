@@ -1,0 +1,4 @@
+entryPoints:
+  exclude:
+    - "*Test"
+    - "*IT"

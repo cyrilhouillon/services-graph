@@ -1,0 +1,8 @@
+entryPoints:
+  exclude:
+    - "*Test"
+  forceInclude:
+    - "*Controller.*"
+futureFeature:
+  enabled: true
+  someOtherSetting: 42

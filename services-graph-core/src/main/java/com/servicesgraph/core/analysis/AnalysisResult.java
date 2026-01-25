@@ -161,6 +161,23 @@ public class AnalysisResult {
         sb.append(getEdgeCount()).append(" edges, ");
         sb.append(getUseCaseCount()).append(" use cases, ");
         sb.append(getEntryPointCount()).append(" entry points");
+
+        int excluded = graph.getMetadata().getExcludedEntryPointCount();
+        int forceIncluded = graph.getMetadata().getForceIncludedEntryPointCount();
+        if (excluded > 0 || forceIncluded > 0) {
+            sb.append(" (");
+            if (excluded > 0) {
+                sb.append(excluded).append(" excluded");
+            }
+            if (excluded > 0 && forceIncluded > 0) {
+                sb.append(", ");
+            }
+            if (forceIncluded > 0) {
+                sb.append(forceIncluded).append(" force-included");
+            }
+            sb.append(")");
+        }
+
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");
         }

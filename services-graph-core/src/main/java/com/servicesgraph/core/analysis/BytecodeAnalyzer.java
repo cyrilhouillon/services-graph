@@ -1,5 +1,6 @@
 package com.servicesgraph.core.analysis;
 
+import com.servicesgraph.core.config.AnalysisConfig;
 import com.servicesgraph.core.model.Edge;
 import com.servicesgraph.core.model.Graph;
 import com.servicesgraph.core.model.Node;
@@ -53,12 +54,22 @@ public class BytecodeAnalyzer {
     private static final Logger log = LoggerFactory.getLogger(BytecodeAnalyzer.class);
 
     private final ClassAnalyzer classAnalyzer;
+    private AnalysisConfig analysisConfig;
 
     /**
      * Creates a new BytecodeAnalyzer with default settings.
      */
     public BytecodeAnalyzer() {
         this.classAnalyzer = new ClassAnalyzer();
+    }
+
+    /**
+     * Sets the analysis configuration for entry point detection rules.
+     *
+     * @param analysisConfig the configuration (null uses defaults)
+     */
+    public void setAnalysisConfig(AnalysisConfig analysisConfig) {
+        this.analysisConfig = analysisConfig;
     }
 
     /**
@@ -348,7 +359,9 @@ public class BytecodeAnalyzer {
     private int detectEntryPoints(Graph graph) {
         // Use EntryPointDetector to mark entryPoint and entryPointType fields
         EntryPointDetector detector = new EntryPointDetector();
-        int count = detector.detectEntryPoints(graph);
+        EntryPointResult result = analysisConfig != null
+                ? detector.detectEntryPointsWithResult(graph, analysisConfig.getEntryPoints())
+                : detector.detectEntryPointsWithResult(graph, null);
 
         // Also set NodeType.ENTRY_POINT for backwards compatibility
         for (Node node : graph.getNodes()) {
@@ -357,9 +370,11 @@ public class BytecodeAnalyzer {
             }
         }
 
-        // Store entry point count in metadata for reporting
-        graph.getMetadata().setEntryPointCount(count);
+        // Store entry point counts in metadata for reporting
+        graph.getMetadata().setEntryPointCount(result.finalCount());
+        graph.getMetadata().setExcludedEntryPointCount(result.excludedCount());
+        graph.getMetadata().setForceIncludedEntryPointCount(result.forceIncludedCount());
 
-        return count;
+        return result.finalCount();
     }
 }

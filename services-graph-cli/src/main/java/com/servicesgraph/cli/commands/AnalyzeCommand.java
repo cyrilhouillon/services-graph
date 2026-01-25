@@ -2,6 +2,8 @@ package com.servicesgraph.cli.commands;
 
 import com.servicesgraph.core.analysis.AnalysisResult;
 import com.servicesgraph.core.analysis.BytecodeAnalyzer;
+import com.servicesgraph.core.config.AnalysisConfig;
+import com.servicesgraph.core.config.ConfigLoader;
 import com.servicesgraph.core.store.GraphStore;
 import com.servicesgraph.core.store.JsonGraphStore;
 import org.springframework.stereotype.Component;
@@ -62,6 +64,12 @@ public class AnalyzeCommand implements Callable<Integer> {
     )
     private Path outputPath;
 
+    @Option(
+        names = {"-c", "--config"},
+        description = "Configuration file path (default: .services-graph.yaml in project root)"
+    )
+    private Path configPath;
+
     private final BytecodeAnalyzer analyzer;
     private final GraphStore graphStore;
     private final PrintStream out;
@@ -110,6 +118,15 @@ public class AnalyzeCommand implements Callable<Integer> {
         this.outputPath = outputPath;
     }
 
+    /**
+     * Sets the config path (for testing).
+     *
+     * @param configPath the configuration file path
+     */
+    public void setConfigPath(Path configPath) {
+        this.configPath = configPath;
+    }
+
     @Override
     public Integer call() {
         try {
@@ -132,6 +149,16 @@ public class AnalyzeCommand implements Callable<Integer> {
                 err.println("Expected: " + classesPath);
                 return 1;
             }
+
+            // Load configuration
+            ConfigLoader configLoader = new ConfigLoader();
+            AnalysisConfig config;
+            if (configPath != null) {
+                config = configLoader.loadConfigFile(configPath.toAbsolutePath().normalize());
+            } else {
+                config = configLoader.loadConfig(resolvedProjectPath);
+            }
+            analyzer.setAnalysisConfig(config);
 
             // Run analysis
             out.println("Analyzing project: " + resolvedProjectPath);

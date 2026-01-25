@@ -1,0 +1,91 @@
+package com.servicesgraph.core.config;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Root configuration model for {@code .services-graph.yaml}.
+ *
+ * <p>This class maps the project-level analysis configuration file.
+ * Unknown YAML fields are silently ignored to allow forward-compatible
+ * configuration files.</p>
+ *
+ * <h2>YAML Format</h2>
+ * <pre>{@code
+ * entryPoints:
+ *   exclude:
+ *     - "*Test"
+ *     - "*Config"
+ *   forceInclude:
+ *     - "*Controller.*"
+ * }</pre>
+ *
+ * <p>This class is not thread-safe. Instances should not be shared across threads
+ * without external synchronization.</p>
+ *
+ * @see ConfigLoader
+ * @see EntryPointConfig
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class AnalysisConfig {
+
+    private EntryPointConfig entryPoints = new EntryPointConfig();
+
+    public EntryPointConfig getEntryPoints() {
+        return entryPoints;
+    }
+
+    public void setEntryPoints(EntryPointConfig entryPoints) {
+        this.entryPoints = entryPoints;
+    }
+
+    /**
+     * Creates a default configuration with empty patterns.
+     *
+     * @return a new default AnalysisConfig
+     */
+    public static AnalysisConfig defaults() {
+        return new AnalysisConfig();
+    }
+
+    /**
+     * Entry point detection configuration.
+     *
+     * <p>Supports glob-style patterns applied to node IDs and labels:</p>
+     * <ul>
+     *   <li>{@code *} matches any characters within a single segment (no dots)</li>
+     *   <li>{@code **} matches any characters including dots (cross-package)</li>
+     * </ul>
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class EntryPointConfig {
+
+        private List<String> exclude = new ArrayList<>();
+        private List<String> forceInclude = new ArrayList<>();
+
+        public List<String> getExclude() {
+            return exclude;
+        }
+
+        public void setExclude(List<String> exclude) {
+            this.exclude = exclude != null ? exclude : new ArrayList<>();
+        }
+
+        public List<String> getForceInclude() {
+            return forceInclude;
+        }
+
+        public void setForceInclude(List<String> forceInclude) {
+            this.forceInclude = forceInclude != null ? forceInclude : new ArrayList<>();
+        }
+
+        /**
+         * Returns true if any exclude or forceInclude patterns are configured.
+         */
+        public boolean hasPatterns() {
+            return !exclude.isEmpty() || !forceInclude.isEmpty();
+        }
+    }
+}

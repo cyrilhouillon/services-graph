@@ -1,0 +1,2 @@
+entryPoints: [this is not: valid: yaml: {{
+  broken syntax here
