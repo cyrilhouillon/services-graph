@@ -5,7 +5,7 @@ date: '2026-01-23'
 sections_completed: ['technology_stack', 'java_rules', 'vue_rules', 'testing_rules', 'api_rules', 'anti_patterns']
 source: 'architecture.md'
 status: 'complete'
-rule_count: 45
+rule_count: 49
 optimized_for_llm: true
 ---
 
@@ -174,6 +174,22 @@ log.info("Analysis complete: {} nodes, {} edges", nodeCount, edgeCount);
 
 ---
 
+## Code Review Requirements
+
+**MANDATORY: Before marking any story as 'done', review against the checklist:**
+
+📋 **`docs/code-review-checklist.md`**
+
+Key checks (non-exhaustive):
+- [ ] Edge cases tested (null, empty, boundary values)
+- [ ] No `System.out.println` in tests - use assertions
+- [ ] Thread-safety documented on public classes
+- [ ] Graceful degradation for malformed inputs
+
+_This checklist captures lessons learned from previous epics. Consult it during every code review._
+
+---
+
 ## Critical Don't-Miss Rules
 
 ### Anti-Patterns to AVOID
@@ -255,5 +271,6 @@ const data: any = fetch(...) // WRONG
 **Related Documents:**
 - `_bmad-output/planning-artifacts/architecture.md` - Full architecture with 26 ADRs
 - `_bmad-output/planning-artifacts/prd.md` - Product requirements
+- `docs/code-review-checklist.md` - **MANDATORY** review checklist (lessons learned from Epic 1 & 2)
 
-Last Updated: 2026-01-23
+Last Updated: 2026-01-25

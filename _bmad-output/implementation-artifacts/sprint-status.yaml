@@ -58,14 +58,14 @@ development_status:
   # Epic 2: Web Visualization & Basic Exploration
   # FRs: FR10, FR12, FR14, FR25
   # ============================================================
-  epic-2: in-progress
+  epic-2: done
   2-1-initialize-vue-3-vite-frontend-project: done
   2-2-implement-rest-api-for-graph-data: done
   2-3-create-cli-serve-command: done
   2-4-display-graph-with-cytoscapejs: done
   2-5-display-use-case-list-in-sidebar: done
   2-6-navigate-from-graph-to-source-code: done
-  epic-2-retrospective: optional
+  epic-2-retrospective: done
 
   # ============================================================
   # Epic 3: Use Case Filtering & Coupling Analysis
