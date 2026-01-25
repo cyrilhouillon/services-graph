@@ -3,16 +3,20 @@
  * UseCaseSidebar component - Display list of use cases with filtering
  * Implements Story 2.5: Display Use Case List in Sidebar
  * Enhanced in Story 3.1: Filter Graph by Use Case
+ * Enhanced in Story 3.2: Display Coupling Indicators Between Use Cases
  */
 
 import { computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
 import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
+import { useCoupling } from '@/composables/useCoupling'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { UseCaseData } from '@/types'
+import CouplingIndicator from './CouplingIndicator.vue'
 
 const { graph, loading, error } = useGraph()
 const { activeUseCaseFilter, toggleFilter } = useFilters()
+const { getCouplingForUseCase } = useCoupling()
 
 // Sorted use cases (alphabetically by name)
 const sortedUseCases = computed<UseCaseData[]>(() => {
@@ -118,6 +122,10 @@ function handleUnassignedClick(): void {
         ></span>
         <span class="use-case-name">{{ uc.name }}</span>
         <span class="use-case-count">{{ uc.nodeIds.length }}</span>
+        <CouplingIndicator
+          :use-case-id="uc.id"
+          :coupling-data="getCouplingForUseCase(uc.id)"
+        />
         <!-- Checkmark icon for active state -->
         <svg v-if="isActive(uc.id)" class="check-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
           <polyline points="20 6 9 17 4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

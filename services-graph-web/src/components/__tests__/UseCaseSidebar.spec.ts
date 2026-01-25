@@ -2,6 +2,7 @@
  * Tests for UseCaseSidebar component
  * Story 2.5: Display Use Case List in Sidebar
  * Story 3.1: Filter Graph by Use Case
+ * Story 3.2: Display Coupling Indicators Between Use Cases
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -9,6 +10,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import UseCaseSidebar from '../UseCaseSidebar.vue'
 import { _resetGraphState } from '@/composables/useGraph'
 import { _resetFilterState, useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
+import { _resetCouplingState } from '@/composables/useCoupling'
 
 // Mock graph data with use cases in non-alphabetical order
 const mockGraph = {
@@ -55,11 +57,30 @@ const mockGraphNoUseCases = {
   metadata: {}
 }
 
+// Mock graph with coupling (shared nodes between use cases)
+const mockGraphWithCoupling = {
+  elements: {
+    nodes: [
+      { data: { id: 'n1', label: 'Method1', useCases: ['uc1'] } },
+      { data: { id: 'n2', label: 'Method2', useCases: ['uc2'] } },
+      { data: { id: 'n3', label: 'SharedMethod', useCases: ['uc1', 'uc2'] } }, // Shared between UC1 and UC2
+      { data: { id: 'n4', label: 'SharedMethod2', useCases: ['uc1', 'uc2'] } } // Another shared
+    ],
+    edges: []
+  },
+  useCases: [
+    { id: 'uc1', name: 'Alpha', entryPointId: 'n1', nodeIds: ['n1', 'n3', 'n4'] },
+    { id: 'uc2', name: 'Beta', entryPointId: 'n2', nodeIds: ['n2', 'n3', 'n4'] }
+  ],
+  metadata: {}
+}
+
 describe('UseCaseSidebar', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     _resetGraphState() // Reset singleton state between tests
     _resetFilterState() // Reset filter state between tests
+    _resetCouplingState() // Reset coupling state between tests
   })
 
   it('should_render_use_cases_when_graph_loaded', async () => {
@@ -427,5 +448,70 @@ describe('UseCaseSidebar', () => {
     // Just verify the item has the class that would apply cursor:pointer
     const items = wrapper.findAll('.use-case-item')
     expect(items[0].exists()).toBe(true)
+  })
+
+  // Story 3.2: Coupling indicator integration tests
+  it('should_display_coupling_indicator_when_use_cases_share_nodes', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithCoupling)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    // Both use cases share 2 nodes, so both should show coupling indicators
+    const couplingIndicators = wrapper.findAll('.coupling-indicator')
+    expect(couplingIndicators.length).toBe(2)
+  })
+
+  it('should_not_display_coupling_indicator_when_no_shared_nodes', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphNoUnassigned)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    // No shared nodes between use cases
+    const couplingIndicators = wrapper.findAll('.coupling-indicator')
+    expect(couplingIndicators.length).toBe(0)
+  })
+
+  it('should_display_correct_coupling_count', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithCoupling)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    // Each UC shares 2 nodes with the other UC
+    const couplingCounts = wrapper.findAll('.coupling-count')
+    expect(couplingCounts[0].text()).toBe('2')
+    expect(couplingCounts[1].text()).toBe('2')
+  })
+
+  it('should_show_coupling_tooltip_on_hover', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithCoupling)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const couplingIndicator = wrapper.find('.coupling-indicator')
+    expect(wrapper.find('.coupling-tooltip').exists()).toBe(false)
+
+    await couplingIndicator.trigger('mouseenter')
+
+    expect(wrapper.find('.coupling-tooltip').exists()).toBe(true)
   })
 })
