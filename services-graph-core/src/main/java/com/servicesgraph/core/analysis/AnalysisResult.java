@@ -120,6 +120,18 @@ public class AnalysisResult {
     }
 
     /**
+     * Returns the number of output points detected in the graph.
+     *
+     * <p>Output points are methods from external libraries (no implementation
+     * in the analyzed project).</p>
+     *
+     * @return the output point count
+     */
+    public int getOutputPointCount() {
+        return graph.getMetadata().getOutputPointCount();
+    }
+
+    /**
      * Returns the list of warning messages.
      *
      * <p>Warnings are generated for non-fatal issues like malformed class files
@@ -177,6 +189,8 @@ public class AnalysisResult {
             }
             sb.append(")");
         }
+
+        sb.append(", ").append(getOutputPointCount()).append(" output points");
 
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");

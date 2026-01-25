@@ -51,11 +51,19 @@ const nodeTypeBadge = computed(() => {
   const node = props.selectedNode
   if (!node) return null
 
-  // Check for entry point detection (new boolean field)
+  // Check for entry point detection (boolean field)
   if (node.entryPoint) {
     return {
       label: `Entry Point (${node.entryPointType || 'detected'})`,
       class: 'badge-entry'
+    }
+  }
+
+  // Check for output point detection (boolean field)
+  if (node.outputPoint) {
+    return {
+      label: `Output Point (${node.outputPointType || 'detected'})`,
+      class: 'badge-output'
     }
   }
 

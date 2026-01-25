@@ -274,6 +274,72 @@ class GraphSerializationTest {
             // Then
             assertThat(metadata.get("entryPointCount").asInt()).isEqualTo(5);
         }
+
+        @Test
+        @DisplayName("should serialize output point fields when set")
+        void should_serialize_output_point_fields_when_set() throws JsonProcessingException {
+            // Given
+            Node node = Node.builder()
+                    .className("org.lib.JdbcTemplate")
+                    .methodName("query")
+                    .methodDescriptor("(Ljava/lang/String;)V")
+                    .outputPoint(true)
+                    .outputPointType("EXTERNAL_CALL")
+                    .build();
+            graph.addNode(node);
+
+            // When
+            String json = objectMapper.writeValueAsString(graph);
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode nodeData = root.path("elements").path("nodes").get(0).path("data");
+
+            // Then
+            assertThat(nodeData.get("outputPoint").asBoolean()).isTrue();
+            assertThat(nodeData.get("outputPointType").asText()).isEqualTo("EXTERNAL_CALL");
+        }
+
+        @Test
+        @DisplayName("should not include outputPoint field when false")
+        void should_not_include_outputPoint_field_when_false() throws JsonProcessingException {
+            // Given
+            Node node = Node.builder()
+                    .className("com.example.Service")
+                    .methodName("process")
+                    .methodDescriptor("()V")
+                    .build();
+            // Note: outputPoint defaults to false
+            graph.addNode(node);
+
+            // When
+            String json = objectMapper.writeValueAsString(graph);
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode nodeData = root.path("elements").path("nodes").get(0).path("data");
+
+            // Then - outputPoint should not be present when false (NON_DEFAULT)
+            assertThat(nodeData.has("outputPoint")).isFalse();
+            assertThat(nodeData.has("outputPointType")).isFalse();
+        }
+
+        @Test
+        @DisplayName("should serialize output point count in metadata")
+        void should_serialize_output_point_count_in_metadata() throws JsonProcessingException {
+            // Given
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+            graph.addNode(node);
+            graph.getMetadata().setOutputPointCount(7);
+
+            // When
+            String json = objectMapper.writeValueAsString(graph);
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode metadata = root.path("metadata");
+
+            // Then
+            assertThat(metadata.get("outputPointCount").asInt()).isEqualTo(7);
+        }
     }
 
     @Nested

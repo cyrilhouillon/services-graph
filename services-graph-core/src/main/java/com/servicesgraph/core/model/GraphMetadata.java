@@ -20,14 +20,19 @@ import java.util.Objects;
  *   "analyzedAt": "2026-01-23T14:30:00Z",
  *   "nodeCount": 42,
  *   "edgeCount": 67,
- *   "useCaseCount": 5
+ *   "useCaseCount": 5,
+ *   "entryPointCount": 8,
+ *   "outputPointCount": 12
  * }
  * }</pre>
+ *
+ * <p>Fields {@code excludedEntryPointCount} and {@code forceIncludedEntryPointCount}
+ * are only included when non-zero (configured entry point rules).</p>
  *
  * @see Graph
  */
 @JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount", "entryPointCount",
-        "excludedEntryPointCount", "forceIncludedEntryPointCount"})
+        "excludedEntryPointCount", "forceIncludedEntryPointCount", "outputPointCount"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class GraphMetadata {
 
@@ -39,6 +44,7 @@ public class GraphMetadata {
     private int entryPointCount;
     private int excludedEntryPointCount;
     private int forceIncludedEntryPointCount;
+    private int outputPointCount;
 
     /**
      * Creates a new GraphMetadata with default values.
@@ -166,6 +172,27 @@ public class GraphMetadata {
         this.forceIncludedEntryPointCount = forceIncludedEntryPointCount;
     }
 
+    /**
+     * Returns the number of output points in the graph.
+     * Output points are methods from external libraries (no implementation in the project).
+     *
+     * @return the output point count
+     */
+    @JsonProperty("outputPointCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getOutputPointCount() {
+        return outputPointCount;
+    }
+
+    /**
+     * Sets the output point count.
+     *
+     * @param outputPointCount the output point count
+     */
+    public void setOutputPointCount(int outputPointCount) {
+        this.outputPointCount = outputPointCount;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -177,6 +204,7 @@ public class GraphMetadata {
                 entryPointCount == that.entryPointCount &&
                 excludedEntryPointCount == that.excludedEntryPointCount &&
                 forceIncludedEntryPointCount == that.forceIncludedEntryPointCount &&
+                outputPointCount == that.outputPointCount &&
                 Objects.equals(projectName, that.projectName) &&
                 Objects.equals(analyzedAt, that.analyzedAt);
     }
@@ -184,7 +212,7 @@ public class GraphMetadata {
     @Override
     public int hashCode() {
         return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount,
-                entryPointCount, excludedEntryPointCount, forceIncludedEntryPointCount);
+                entryPointCount, excludedEntryPointCount, forceIncludedEntryPointCount, outputPointCount);
     }
 
     @Override
@@ -198,6 +226,7 @@ public class GraphMetadata {
                 ", entryPointCount=" + entryPointCount +
                 ", excludedEntryPointCount=" + excludedEntryPointCount +
                 ", forceIncludedEntryPointCount=" + forceIncludedEntryPointCount +
+                ", outputPointCount=" + outputPointCount +
                 '}';
     }
 }

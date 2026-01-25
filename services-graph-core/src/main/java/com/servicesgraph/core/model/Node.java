@@ -48,7 +48,7 @@ import java.util.Set;
  * @see NodeType
  * @see Graph
  */
-@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceFile", "lineNumber", "entryPoint", "entryPointType"})
+@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceFile", "lineNumber", "entryPoint", "entryPointType", "outputPoint", "outputPointType"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Node {
 
@@ -63,6 +63,8 @@ public class Node {
     private Integer lineNumber;
     private boolean entryPoint;
     private String entryPointType;
+    private boolean outputPoint;
+    private String outputPointType;
 
     /**
      * Creates a new Node with the specified properties.
@@ -99,6 +101,8 @@ public class Node {
      * @param lineNumber       the line number (optional)
      * @param entryPoint       whether this node is an entry point (optional)
      * @param entryPointType   the type of entry point detection (optional)
+     * @param outputPoint      whether this node is an output point (optional)
+     * @param outputPointType  the type of output point detection (optional)
      */
     @JsonCreator
     public Node(
@@ -112,7 +116,9 @@ public class Node {
             @JsonProperty("sourceFile") String sourceFile,
             @JsonProperty("lineNumber") Integer lineNumber,
             @JsonProperty("entryPoint") Boolean entryPoint,
-            @JsonProperty("entryPointType") String entryPointType) {
+            @JsonProperty("entryPointType") String entryPointType,
+            @JsonProperty("outputPoint") Boolean outputPoint,
+            @JsonProperty("outputPointType") String outputPointType) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.label = Objects.requireNonNull(label, "label must not be null");
         this.className = Objects.requireNonNull(className, "className must not be null");
@@ -124,6 +130,8 @@ public class Node {
         this.lineNumber = lineNumber;
         this.entryPoint = entryPoint != null && entryPoint;
         this.entryPointType = entryPointType;
+        this.outputPoint = outputPoint != null && outputPoint;
+        this.outputPointType = outputPointType;
     }
 
     /**
@@ -393,6 +401,49 @@ public class Node {
         this.entryPointType = entryPointType;
     }
 
+    /**
+     * Returns whether this node is an output point.
+     * Output points are methods with no implementation in the analyzed project
+     * (external library calls).
+     *
+     * @return true if this node is an output point
+     */
+    @JsonProperty("outputPoint")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public boolean isOutputPoint() {
+        return outputPoint;
+    }
+
+    /**
+     * Sets whether this node is an output point.
+     *
+     * @param outputPoint true if this node should be marked as an output point
+     */
+    public void setOutputPoint(boolean outputPoint) {
+        this.outputPoint = outputPoint;
+    }
+
+    /**
+     * Returns the type of output point detection that identified this node.
+     * Common values include "EXTERNAL_CALL".
+     *
+     * @return the output point type, or null if not an output point
+     */
+    @JsonProperty("outputPointType")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public String getOutputPointType() {
+        return outputPointType;
+    }
+
+    /**
+     * Sets the output point type.
+     *
+     * @param outputPointType the type of output point detection
+     */
+    public void setOutputPointType(String outputPointType) {
+        this.outputPointType = outputPointType;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -427,6 +478,8 @@ public class Node {
         private Integer lineNumber;
         private boolean entryPoint;
         private String entryPointType;
+        private boolean outputPoint;
+        private String outputPointType;
         private final Set<String> useCases = new HashSet<>();
 
         public Builder className(String className) {
@@ -469,6 +522,16 @@ public class Node {
             return this;
         }
 
+        public Builder outputPoint(boolean outputPoint) {
+            this.outputPoint = outputPoint;
+            return this;
+        }
+
+        public Builder outputPointType(String outputPointType) {
+            this.outputPointType = outputPointType;
+            return this;
+        }
+
         public Builder addUseCase(String useCase) {
             if (useCase != null) {
                 this.useCases.add(useCase);
@@ -484,6 +547,8 @@ public class Node {
             node.setLineNumber(lineNumber);
             node.setEntryPoint(entryPoint);
             node.setEntryPointType(entryPointType);
+            node.setOutputPoint(outputPoint);
+            node.setOutputPointType(outputPointType);
             useCases.forEach(node::addUseCase);
             return node;
         }

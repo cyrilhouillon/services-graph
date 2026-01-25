@@ -18,6 +18,8 @@ export interface NodeData {
   }
   entryPoint?: boolean
   entryPointType?: string
+  outputPoint?: boolean
+  outputPointType?: string
 }
 
 export interface Node {
@@ -47,6 +49,7 @@ export interface GraphMetadata {
   nodeCount?: number
   edgeCount?: number
   entryPointCount?: number
+  outputPointCount?: number
 }
 
 export interface UseCaseData {

@@ -37,7 +37,8 @@ const graphStats = computed(() => {
   return {
     nodes: m.nodeCount ?? graph.value.elements.nodes.length,
     edges: m.edgeCount ?? graph.value.elements.edges.length,
-    entryPoints: m.entryPointCount ?? 0
+    entryPoints: m.entryPointCount ?? 0,
+    outputPoints: m.outputPointCount ?? 0
   }
 })
 
@@ -150,6 +151,8 @@ onUnmounted(() => {
         <span class="stat">{{ graphStats.edges }} edges</span>
         <span class="stat-sep">|</span>
         <span class="stat entry-points">{{ graphStats.entryPoints }} entry points</span>
+        <span class="stat-sep">|</span>
+        <span class="stat output-points">{{ graphStats.outputPoints }} output points</span>
       </div>
       <div class="header-controls">
         <FilterIndicator />
@@ -207,6 +210,10 @@ onUnmounted(() => {
 
 .stat.entry-points {
   color: #238636; /* GitHub success green for entry points */
+}
+
+.stat.output-points {
+  color: #d29922; /* GitHub warning orange for output points */
 }
 
 .stat-sep {

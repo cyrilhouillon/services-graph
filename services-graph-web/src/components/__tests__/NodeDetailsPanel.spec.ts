@@ -80,6 +80,24 @@ const mockNodeWithEntryPointNoType: NodeData = {
   // entryPointType intentionally omitted to test fallback
 }
 
+const mockNodeWithOutputPointFlag: NodeData = {
+  id: 'org.lib.JdbcTemplate.query()V',
+  label: 'JdbcTemplate.query()',
+  className: 'org.lib.JdbcTemplate',
+  methodName: 'query',
+  outputPoint: true,
+  outputPointType: 'EXTERNAL_CALL'
+}
+
+const mockNodeWithOutputPointNoType: NodeData = {
+  id: 'org.lib.RestClient.get()V',
+  label: 'RestClient.get()',
+  className: 'org.lib.RestClient',
+  methodName: 'get',
+  outputPoint: true
+  // outputPointType intentionally omitted to test fallback
+}
+
 describe('NodeDetailsPanel', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -358,6 +376,32 @@ describe('NodeDetailsPanel', () => {
       expect(badge.text()).toContain('Entry Point')
       expect(badge.text()).toContain('detected')  // Fallback when entryPointType is undefined
       expect(badge.classes()).toContain('badge-entry')
+    })
+
+    it('should_display_output_point_badge_with_type_when_outputPoint_flag_is_true', async () => {
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNodeWithOutputPointFlag }
+      })
+      await flushPromises()
+
+      const badge = wrapper.find('.node-type-badge')
+      expect(badge.exists()).toBe(true)
+      expect(badge.text()).toContain('Output Point')
+      expect(badge.text()).toContain('EXTERNAL_CALL')
+      expect(badge.classes()).toContain('badge-output')
+    })
+
+    it('should_display_output_point_badge_with_fallback_when_outputPointType_is_missing', async () => {
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNodeWithOutputPointNoType }
+      })
+      await flushPromises()
+
+      const badge = wrapper.find('.node-type-badge')
+      expect(badge.exists()).toBe(true)
+      expect(badge.text()).toContain('Output Point')
+      expect(badge.text()).toContain('detected')  // Fallback when outputPointType is undefined
+      expect(badge.classes()).toContain('badge-output')
     })
   })
 

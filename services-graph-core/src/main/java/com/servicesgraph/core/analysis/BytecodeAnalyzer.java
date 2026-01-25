@@ -13,7 +13,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
@@ -45,6 +47,10 @@ import java.util.stream.Stream;
  * is logged. Analysis continues with the remaining files. All warnings are
  * collected in the {@link AnalysisResult}.</p>
  *
+ * <p><strong>Thread Safety:</strong> This class is <em>not</em> thread-safe.
+ * It maintains mutable state ({@code analyzedClassNames}) across analysis phases.
+ * Each instance should be used from a single thread only.</p>
+ *
  * @see ClassAnalyzer
  * @see AnalysisResult
  * @see Graph
@@ -55,6 +61,7 @@ public class BytecodeAnalyzer {
 
     private final ClassAnalyzer classAnalyzer;
     private AnalysisConfig analysisConfig;
+    private final Set<String> analyzedClassNames = new HashSet<>();
 
     /**
      * Creates a new BytecodeAnalyzer with default settings.
@@ -107,6 +114,7 @@ public class BytecodeAnalyzer {
 
         log.info("Starting analysis of directory: {}", directory);
 
+        analyzedClassNames.clear();
         Graph graph = new Graph();
         AnalysisResult.Builder resultBuilder = AnalysisResult.builder().graph(graph);
 
@@ -115,9 +123,12 @@ public class BytecodeAnalyzer {
                     .forEach(classFile -> analyzeClassFile(classFile, graph, resultBuilder));
         }
 
-        // Detect entry points after all nodes and edges are collected
+        // Post-processing: detect entry points and output points
         int entryPointCount = detectEntryPoints(graph);
         log.debug("Detected {} entry points", entryPointCount);
+
+        int outputPointCount = detectOutputPoints(graph);
+        log.debug("Detected {} output points", outputPointCount);
 
         AnalysisResult result = resultBuilder.build();
         log.info("Analysis complete: {}", result.getSummary());
@@ -138,6 +149,7 @@ public class BytecodeAnalyzer {
 
         log.info("Starting analysis of JAR: {}", jarPath);
 
+        analyzedClassNames.clear();
         Graph graph = new Graph();
         AnalysisResult.Builder resultBuilder = AnalysisResult.builder().graph(graph);
 
@@ -147,9 +159,12 @@ public class BytecodeAnalyzer {
                     .forEach(entry -> analyzeJarEntry(jarFile, entry, graph, resultBuilder));
         }
 
-        // Detect entry points after all nodes and edges are collected
+        // Post-processing: detect entry points and output points
         int entryPointCount = detectEntryPoints(graph);
         log.debug("Detected {} entry points", entryPointCount);
+
+        int outputPointCount = detectOutputPoints(graph);
+        log.debug("Detected {} output points", outputPointCount);
 
         AnalysisResult result = resultBuilder.build();
         log.info("Analysis complete: {}", result.getSummary());
@@ -200,6 +215,9 @@ public class BytecodeAnalyzer {
     private void processClassBytecode(byte[] bytecode, Graph graph,
                                        AnalysisResult.Builder resultBuilder) {
         ClassAnalyzer.Result classResult = classAnalyzer.analyze(bytecode);
+
+        // Track analyzed class name for output point detection
+        analyzedClassNames.add(classResult.getClassName());
 
         // Add nodes first (Graph.addEdge validates that source/target exist)
         for (Node node : classResult.getNodes()) {
@@ -376,5 +394,33 @@ public class BytecodeAnalyzer {
         graph.getMetadata().setForceIncludedEntryPointCount(result.forceIncludedCount());
 
         return result.finalCount();
+    }
+
+    /**
+     * Detects output points in the graph.
+     *
+     * <p>An output point is a method from an external library (no implementation
+     * in the analyzed project). These are placeholder nodes created during analysis
+     * for non-JDK external call targets.</p>
+     *
+     * <p>This method should be called after all nodes and edges have been added
+     * to the graph, as it relies on the complete set of analyzed class names.</p>
+     *
+     * @param graph the graph to analyze
+     * @return the number of output points detected
+     */
+    private int detectOutputPoints(Graph graph) {
+        OutputPointDetector detector = new OutputPointDetector();
+        int count = detector.detectOutputPoints(graph, analyzedClassNames);
+
+        // Also set NodeType.OUTPUT_POINT for consistency
+        for (Node node : graph.getNodes()) {
+            if (node.isOutputPoint()) {
+                node.setType(NodeType.OUTPUT_POINT);
+            }
+        }
+
+        graph.getMetadata().setOutputPointCount(count);
+        return count;
     }
 }

@@ -52,6 +52,17 @@ const cytoscapeStyles: cytoscape.StylesheetJsonBlock[] = [
     }
   },
   {
+    // Output points: external methods with no implementation in the project
+    // Both node[type="OUTPUT_POINT"] and node[?outputPoint] are set together
+    // by BytecodeAnalyzer for consistency
+    selector: 'node[?outputPoint], node[type="OUTPUT_POINT"]',
+    style: {
+      'border-width': 3,
+      'border-color': '#d29922',  // GitHub warning orange
+      'border-style': 'dashed'
+    }
+  },
+  {
     selector: 'node:selected',
     style: {
       'border-width': 3,
@@ -536,11 +547,13 @@ function applySharedNodeStyling(): void {
         // Apply shared node border (only if not depth-styled entry point)
         const depth = getDepth(nodeId)
         if (depth !== 0) {
+          // Preserve dashed border for output points to keep their visual identity
+          const isOutput = node.data('outputPoint') === true || node.data('type') === 'OUTPUT_POINT'
           node.animate({
             style: {
               'border-width': width,
               'border-color': color,
-              'border-style': 'double'
+              'border-style': isOutput ? 'dashed' : 'double'
             },
             duration: 150,
             easing: 'ease-out'

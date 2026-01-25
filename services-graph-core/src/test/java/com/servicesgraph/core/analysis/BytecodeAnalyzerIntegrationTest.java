@@ -217,6 +217,79 @@ class BytecodeAnalyzerIntegrationTest {
     }
 
     @Nested
+    @DisplayName("Output Point Integration Tests")
+    class OutputPointIntegrationTests {
+
+        @Test
+        @DisplayName("Should detect output points when analyzing core module (external library calls)")
+        void should_detect_output_points_for_external_calls() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path coreClassesDir = projectRoot.resolve("services-graph-core/target/classes");
+            assumeThat(Files.isDirectory(coreClassesDir))
+                    .as("core module classes available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(coreClassesDir);
+
+            // Then - core module calls ASM, SLF4J, Jackson etc. so output points must exist
+            Graph graph = result.getGraph();
+            assertThat(result.getOutputPointCount()).isGreaterThan(0);
+            assertThat(graph.getMetadata().getOutputPointCount()).isEqualTo(result.getOutputPointCount());
+
+            // Verify output point nodes are properly flagged
+            long flaggedCount = graph.getNodes().stream()
+                    .filter(Node::isOutputPoint)
+                    .count();
+            assertThat(flaggedCount).isEqualTo(result.getOutputPointCount());
+
+            // Verify all output points have the EXTERNAL_CALL type
+            boolean allHaveType = graph.getNodes().stream()
+                    .filter(Node::isOutputPoint)
+                    .allMatch(n -> "EXTERNAL_CALL".equals(n.getOutputPointType()));
+            assertThat(allHaveType)
+                    .as("All output points should have EXTERNAL_CALL type")
+                    .isTrue();
+
+            // Verify summary includes output points
+            assertThat(result.getSummary()).contains("output points");
+        }
+
+        @Test
+        @DisplayName("Should not mark internal classes as output points")
+        void should_not_mark_internal_classes_as_output_points() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path coreClassesDir = projectRoot.resolve("services-graph-core/target/classes");
+            assumeThat(Files.isDirectory(coreClassesDir))
+                    .as("core module classes available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(coreClassesDir);
+
+            // Then - our own classes should NOT be output points
+            Graph graph = result.getGraph();
+            boolean internalMarkedAsOutput = graph.getNodes().stream()
+                    .filter(n -> n.getClassName().startsWith("com.servicesgraph.core."))
+                    .anyMatch(Node::isOutputPoint);
+
+            assertThat(internalMarkedAsOutput)
+                    .as("Internal project classes should not be marked as output points")
+                    .isFalse();
+        }
+    }
+
+    @Nested
     @DisplayName("UseCase Integration Tests")
     class UseCaseIntegrationTests {
 

@@ -371,11 +371,99 @@ class NodeTest {
                     null,  // sourceFile
                     null,  // lineNumber
                     true,  // entryPoint
-                    "NO_CALLERS"  // entryPointType
+                    "NO_CALLERS",  // entryPointType
+                    null,  // outputPoint
+                    null   // outputPointType
             );
 
             assertThat(node.isEntryPoint()).isTrue();
             assertThat(node.getEntryPointType()).isEqualTo("NO_CALLERS");
+        }
+    }
+
+    @Nested
+    @DisplayName("outputPoint")
+    class OutputPointTests {
+
+        @Test
+        @DisplayName("should default outputPoint to false")
+        void should_default_outputPoint_to_false() {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+
+            assertThat(node.isOutputPoint()).isFalse();
+            assertThat(node.getOutputPointType()).isNull();
+        }
+
+        @Test
+        @DisplayName("should set outputPoint to true")
+        void should_set_outputPoint_to_true() {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+
+            node.setOutputPoint(true);
+
+            assertThat(node.isOutputPoint()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should set outputPointType")
+        void should_set_outputPointType() {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+
+            node.setOutputPoint(true);
+            node.setOutputPointType("EXTERNAL_CALL");
+
+            assertThat(node.isOutputPoint()).isTrue();
+            assertThat(node.getOutputPointType()).isEqualTo("EXTERNAL_CALL");
+        }
+
+        @Test
+        @DisplayName("should build node with outputPoint using builder")
+        void should_build_node_with_outputPoint_using_builder() {
+            Node node = Node.builder()
+                    .className("org.springframework.jdbc.core.JdbcTemplate")
+                    .methodName("query")
+                    .methodDescriptor("(Ljava/lang/String;)V")
+                    .outputPoint(true)
+                    .outputPointType("EXTERNAL_CALL")
+                    .build();
+
+            assertThat(node.isOutputPoint()).isTrue();
+            assertThat(node.getOutputPointType()).isEqualTo("EXTERNAL_CALL");
+        }
+
+        @Test
+        @DisplayName("should preserve outputPoint in JSON deserialization")
+        void should_preserve_outputPoint_in_json_deserialization() {
+            Node node = new Node(
+                    "test-id",
+                    "Test.method()",
+                    "com.example.Test",
+                    "method",
+                    "()V",
+                    NodeType.METHOD,
+                    null,  // useCases
+                    null,  // sourceFile
+                    null,  // lineNumber
+                    null,  // entryPoint
+                    null,  // entryPointType
+                    true,  // outputPoint
+                    "EXTERNAL_CALL"  // outputPointType
+            );
+
+            assertThat(node.isOutputPoint()).isTrue();
+            assertThat(node.getOutputPointType()).isEqualTo("EXTERNAL_CALL");
         }
     }
 }
