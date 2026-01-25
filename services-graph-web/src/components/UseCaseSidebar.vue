@@ -1,15 +1,18 @@
 <script setup lang="ts">
 /**
- * UseCaseSidebar component - Display list of use cases
+ * UseCaseSidebar component - Display list of use cases with filtering
  * Implements Story 2.5: Display Use Case List in Sidebar
+ * Enhanced in Story 3.1: Filter Graph by Use Case
  */
 
 import { computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
+import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { UseCaseData } from '@/types'
 
 const { graph, loading, error } = useGraph()
+const { activeUseCaseFilter, toggleFilter } = useFilters()
 
 // Sorted use cases (alphabetically by name)
 const sortedUseCases = computed<UseCaseData[]>(() => {
@@ -42,6 +45,27 @@ function getUseCaseColor(useCaseId: string): string {
   const index = graph.value.useCases.findIndex(uc => uc.id === useCaseId)
   if (index < 0) return UNASSIGNED_COLOR
   return useCaseColors[index % useCaseColors.length] ?? UNASSIGNED_COLOR
+}
+
+/**
+ * Check if a use case is currently active (filtered)
+ */
+function isActive(useCaseId: string): boolean {
+  return activeUseCaseFilter.value === useCaseId
+}
+
+/**
+ * Handle click on a use case item - toggle filter
+ */
+function handleUseCaseClick(useCaseId: string): void {
+  toggleFilter(useCaseId)
+}
+
+/**
+ * Handle click on unassigned item - toggle unassigned filter
+ */
+function handleUnassignedClick(): void {
+  toggleFilter(UNASSIGNED_FILTER_ID)
 }
 </script>
 
@@ -80,7 +104,12 @@ function getUseCaseColor(useCaseId: string): string {
         v-for="uc in sortedUseCases"
         :key="uc.id"
         class="use-case-item"
+        :class="{ active: isActive(uc.id) }"
         role="listitem"
+        tabindex="0"
+        @click="handleUseCaseClick(uc.id)"
+        @keydown.enter="handleUseCaseClick(uc.id)"
+        @keydown.space.prevent="handleUseCaseClick(uc.id)"
       >
         <span
           class="use-case-color"
@@ -89,13 +118,30 @@ function getUseCaseColor(useCaseId: string): string {
         ></span>
         <span class="use-case-name">{{ uc.name }}</span>
         <span class="use-case-count">{{ uc.nodeIds.length }}</span>
+        <!-- Checkmark icon for active state -->
+        <svg v-if="isActive(uc.id)" class="check-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
       </li>
 
       <!-- Non-annotated section -->
-      <li v-if="unassignedCount > 0" class="use-case-item unassigned" role="listitem">
+      <li
+        v-if="unassignedCount > 0"
+        class="use-case-item unassigned"
+        :class="{ active: isActive(UNASSIGNED_FILTER_ID) }"
+        role="listitem"
+        tabindex="0"
+        @click="handleUnassignedClick"
+        @keydown.enter="handleUnassignedClick"
+        @keydown.space.prevent="handleUnassignedClick"
+      >
         <span class="use-case-color" :style="{ backgroundColor: UNASSIGNED_COLOR }" aria-hidden="true"></span>
         <span class="use-case-name">Unassigned</span>
         <span class="use-case-count">{{ unassignedCount }}</span>
+        <!-- Checkmark icon for active state -->
+        <svg v-if="isActive(UNASSIGNED_FILTER_ID)" class="check-icon" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
       </li>
     </ul>
   </aside>
@@ -139,12 +185,26 @@ function getUseCaseColor(useCaseId: string): string {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-radius: 6px;
-  /* Note: cursor:pointer removed - click interaction will be added in Story 3.1 (filtering) */
+  cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .use-case-item:hover {
   background-color: var(--color-surface-elevated);
+}
+
+.use-case-item:focus-visible {
+  outline: 2px solid var(--color-info);
+  outline-offset: -2px;
+}
+
+.use-case-item.active {
+  background-color: var(--color-surface-elevated);
+}
+
+.check-icon {
+  flex-shrink: 0;
+  color: var(--color-success);
 }
 
 .use-case-item.unassigned {

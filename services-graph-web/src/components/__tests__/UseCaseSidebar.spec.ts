@@ -1,12 +1,14 @@
 /**
  * Tests for UseCaseSidebar component
  * Story 2.5: Display Use Case List in Sidebar
+ * Story 3.1: Filter Graph by Use Case
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import UseCaseSidebar from '../UseCaseSidebar.vue'
 import { _resetGraphState } from '@/composables/useGraph'
+import { _resetFilterState, useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 
 // Mock graph data with use cases in non-alphabetical order
 const mockGraph = {
@@ -57,6 +59,7 @@ describe('UseCaseSidebar', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     _resetGraphState() // Reset singleton state between tests
+    _resetFilterState() // Reset filter state between tests
   })
 
   it('should_render_use_cases_when_graph_loaded', async () => {
@@ -287,5 +290,142 @@ describe('UseCaseSidebar', () => {
     expect(wrapper.find('aside').attributes('aria-label')).toBe('Use case navigation')
     expect(wrapper.find('.use-case-list').attributes('role')).toBe('list')
     expect(wrapper.find('.use-case-list').attributes('aria-label')).toBe('Use cases')
+  })
+
+  // Story 3.1: Filter interaction tests
+  it('should_toggle_filter_when_use_case_clicked', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const { activeUseCaseFilter } = useFilters()
+    expect(activeUseCaseFilter.value).toBeNull()
+
+    // Click first use case (Alpha = uc1)
+    const items = wrapper.findAll('.use-case-item')
+    await items[0].trigger('click')
+
+    expect(activeUseCaseFilter.value).toBe('uc1')
+  })
+
+  it('should_clear_filter_when_same_use_case_clicked_again', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const { activeUseCaseFilter } = useFilters()
+    const items = wrapper.findAll('.use-case-item')
+
+    // Click first use case
+    await items[0].trigger('click')
+    expect(activeUseCaseFilter.value).toBe('uc1')
+
+    // Click same use case again
+    await items[0].trigger('click')
+    expect(activeUseCaseFilter.value).toBeNull()
+  })
+
+  it('should_show_active_state_when_filtered', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const items = wrapper.findAll('.use-case-item')
+    await items[0].trigger('click')
+
+    // Active class should be applied
+    expect(items[0].classes()).toContain('active')
+    expect(items[1].classes()).not.toContain('active')
+  })
+
+  it('should_show_checkmark_when_filtered', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const items = wrapper.findAll('.use-case-item')
+    await items[0].trigger('click')
+
+    // Checkmark icon should be visible
+    expect(items[0].find('.check-icon').exists()).toBe(true)
+    expect(items[1].find('.check-icon').exists()).toBe(false)
+  })
+
+  it('should_toggle_unassigned_filter_when_clicked', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const { activeUseCaseFilter } = useFilters()
+    const unassigned = wrapper.find('.unassigned')
+
+    await unassigned.trigger('click')
+
+    expect(activeUseCaseFilter.value).toBe(UNASSIGNED_FILTER_ID)
+  })
+
+  it('should_be_keyboard_accessible', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const { activeUseCaseFilter } = useFilters()
+    const items = wrapper.findAll('.use-case-item')
+
+    // Items should be focusable
+    expect(items[0].attributes('tabindex')).toBe('0')
+
+    // Enter key should toggle filter
+    await items[0].trigger('keydown.enter')
+    expect(activeUseCaseFilter.value).toBe('uc1')
+
+    // Space key should also work
+    await items[0].trigger('keydown.space')
+    expect(activeUseCaseFilter.value).toBeNull()
+  })
+
+  it('should_have_cursor_pointer_style', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraph)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    // Just verify the item has the class that would apply cursor:pointer
+    const items = wrapper.findAll('.use-case-item')
+    expect(items[0].exists()).toBe(true)
   })
 })

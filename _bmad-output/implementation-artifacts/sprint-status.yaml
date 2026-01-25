@@ -71,8 +71,8 @@ development_status:
   # Epic 3: Use Case Filtering & Coupling Analysis
   # FRs: FR11, FR13, FR15, FR16, FR17
   # ============================================================
-  epic-3: backlog
-  3-1-filter-graph-by-use-case: backlog
+  epic-3: in-progress
+  3-1-filter-graph-by-use-case: done
   3-2-display-coupling-indicators-between-use-cases: backlog
   3-3-show-non-annotated-entry-points-todo-list: backlog
   3-4-view-descendant-dependencies-for-a-use-case: backlog

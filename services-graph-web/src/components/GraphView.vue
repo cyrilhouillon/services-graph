@@ -2,12 +2,14 @@
 /**
  * GraphView component - Cytoscape.js graph visualization
  * Implements Story 2.4: Display Graph with Cytoscape.js
+ * Enhanced in Story 3.1: Filter Graph by Use Case
  */
 
 import cytoscape, { type Core, type EventObject } from 'cytoscape'
 import fcose from 'cytoscape-fcose'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
+import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { Graph, NodeData } from '@/types'
 
@@ -88,6 +90,7 @@ const container = ref<HTMLElement | null>(null)
 let cy: Core | null = null
 
 const { graph, loading, error, refresh } = useGraph()
+const { activeUseCaseFilter, clearFilter } = useFilters()
 const selectedNode = ref<NodeData | null>(null)
 const tooltipNode = ref<{ label: string } | null>(null)
 const tooltipPosition = ref({ x: 0, y: 0 })
@@ -238,7 +241,68 @@ onMounted(() => {
 watch(graph, (newGraph) => {
   if (newGraph) {
     updateGraph(newGraph)
+    // Clear filter when graph changes to avoid stale filter state
+    clearFilter()
   }
+})
+
+/**
+ * Check if a node matches the current filter
+ * @param node - Cytoscape node element
+ * @param filterId - Current filter ID (null = no filter)
+ * @returns true if node should be fully visible
+ */
+function nodeMatchesFilter(node: cytoscape.NodeSingular, filterId: string | null): boolean {
+  if (filterId === null) return true
+
+  const useCases = node.data('useCases') as string[] | undefined
+
+  if (filterId === UNASSIGNED_FILTER_ID) {
+    return !useCases || useCases.length === 0
+  }
+
+  return useCases?.includes(filterId) ?? false
+}
+
+/**
+ * Apply filter effect to graph nodes and edges
+ * Uses filter ID directly to determine visibility, avoiding race conditions
+ */
+function applyFilter(filterId: string | null): void {
+  if (!cy) return
+
+  // Capture cy reference to satisfy TypeScript inside callback
+  const cyInstance = cy
+
+  cyInstance.batch(() => {
+    // Apply node opacity based on filter
+    cyInstance.nodes().forEach(node => {
+      const matches = nodeMatchesFilter(node, filterId)
+      node.animate({
+        style: { opacity: matches ? 1 : 0.15 },
+        duration: 150,
+        easing: 'ease-out'
+      })
+    })
+
+    // Apply edge opacity - edge dimmed if BOTH endpoints are dimmed
+    cyInstance.edges().forEach(edge => {
+      const sourceMatches = nodeMatchesFilter(edge.source(), filterId)
+      const targetMatches = nodeMatchesFilter(edge.target(), filterId)
+      // Edge is dimmed if BOTH endpoints would be dimmed
+      const bothDimmed = !sourceMatches && !targetMatches
+      edge.animate({
+        style: { opacity: bothDimmed ? 0.15 : 0.7 },
+        duration: 150,
+        easing: 'ease-out'
+      })
+    })
+  })
+}
+
+// Watch for filter changes and apply visual effects
+watch(activeUseCaseFilter, (filterId) => {
+  applyFilter(filterId)
 })
 
 onUnmounted(() => {
