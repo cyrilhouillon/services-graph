@@ -2,6 +2,7 @@
 /**
  * NodeDetailsPanel component - Displays selected node details
  * Story 2.6: Navigate from Graph to Source Code
+ * Enhanced in Story 3.5: Show shared node use cases with click-to-filter
  *
  * Shows method signature, source location with copy-to-clipboard,
  * node type, lines of code, and associated use cases.
@@ -9,6 +10,8 @@
 
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useGraph } from '@/composables/useGraph'
+import { useFilters } from '@/composables/useFilters'
+import { useSharedNodes } from '@/composables/useSharedNodes'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { NodeData } from '@/types'
 
@@ -19,6 +22,8 @@ interface Props {
 const props = defineProps<Props>()
 
 const { graph } = useGraph()
+const { setFilter } = useFilters()
+const { isSharedNode } = useSharedNodes()
 
 // Copy state management
 const copied = ref(false)
@@ -69,6 +74,17 @@ const nodeUseCases = computed(() => {
     }
   })
 })
+
+// Check if this node is shared (belongs to 2+ use cases)
+const nodeIsShared = computed(() => {
+  if (!props.selectedNode) return false
+  return isSharedNode(props.selectedNode.id)
+})
+
+// Handle click on use case badge - filter graph to that use case
+function onUseCaseClick(useCaseId: string): void {
+  setFilter(useCaseId)
+}
 
 // Copy source location to clipboard
 async function copyToClipboard(): Promise<void> {
@@ -175,11 +191,21 @@ onUnmounted(() => {
       <!-- Associated use cases -->
       <section v-if="nodeUseCases.length > 0" class="detail-section">
         <h3 class="section-title">Use Cases</h3>
+        <p v-if="nodeIsShared" class="shared-label">
+          Shared across {{ nodeUseCases.length }} use cases
+        </p>
         <ul class="use-case-tags">
           <li
             v-for="uc in nodeUseCases"
             :key="uc.id"
-            class="use-case-tag"
+            class="use-case-tag clickable"
+            role="button"
+            tabindex="0"
+            @click="onUseCaseClick(uc.id)"
+            @keydown.enter="onUseCaseClick(uc.id)"
+            @keydown.space.prevent="onUseCaseClick(uc.id)"
+            :aria-label="`Filter by ${uc.name}`"
+            :title="`Filter graph by ${uc.name}`"
           >
             <span class="tag-color" :style="{ backgroundColor: uc.color }"></span>
             <span class="tag-name">{{ uc.name }}</span>
@@ -410,5 +436,29 @@ onUnmounted(() => {
 .tag-name {
   font-size: 12px;
   color: var(--color-text);
+}
+
+/* Shared label */
+.shared-label {
+  margin: 0 0 var(--space-2);
+  font-size: 11px;
+  color: var(--color-warning);
+  font-weight: 500;
+}
+
+/* Clickable tags */
+.use-case-tag.clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.use-case-tag.clickable:hover {
+  background-color: var(--color-surface-elevated);
+  transform: scale(1.02);
+}
+
+.use-case-tag.clickable:focus-visible {
+  outline: 2px solid var(--color-info);
+  outline-offset: 1px;
 }
 </style>

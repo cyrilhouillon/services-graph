@@ -4,6 +4,7 @@
  * Sidebar (240px) | Graph (flexible) | Details Panel (320px)
  * Enhanced in Story 3.1: Filter Graph by Use Case (keyboard shortcuts)
  * Enhanced in Story 3.4: View Descendant Dependencies (depth control shortcuts)
+ * Enhanced in Story 3.5: Toggle shared nodes filter (keyboard shortcut 's')
  */
 
 import { ref, computed, onMounted, onUnmounted, type Ref } from 'vue'
@@ -15,6 +16,7 @@ import DepthFilterControl from './components/DepthFilterControl.vue'
 import { useFilters } from './composables/useFilters'
 import { useGraph } from './composables/useGraph'
 import { useDependencyTree } from './composables/useDependencyTree'
+import { useSharedNodes } from './composables/useSharedNodes'
 import type { NodeData } from './types'
 
 // Type for GraphView's exposed interface
@@ -43,6 +45,7 @@ const selectedNode = computed<NodeData | null>(() => {
 const { toggleFilter, clearFilter, activeUseCaseFilter } = useFilters()
 const { graph } = useGraph()
 const { setDepthLimit } = useDependencyTree()
+const { toggleShowSharedOnly, sharedNodesCount } = useSharedNodes()
 
 /**
  * Handle keyboard shortcuts for filtering and depth control
@@ -51,6 +54,7 @@ const { setDepthLimit } = useDependencyTree()
  * Keys +/=: Increase depth limit (when filter active)
  * Keys -/_: Decrease depth limit (when filter active)
  * Key A: Show all depths (reset depth limit)
+ * Key S: Toggle "show shared only" filter
  */
 function handleKeydown(event: KeyboardEvent): void {
   // Ignore if typing in an input field
@@ -60,6 +64,16 @@ function handleKeydown(event: KeyboardEvent): void {
   }
 
   const key = event.key
+
+  // Toggle shared nodes filter: S or s
+  if (key === 's' || key === 'S') {
+    // Only toggle if there are shared nodes
+    if (sharedNodesCount.value > 0) {
+      event.preventDefault()
+      toggleShowSharedOnly()
+    }
+    return
+  }
 
   // Number keys 0-9
   if (/^[0-9]$/.test(key)) {

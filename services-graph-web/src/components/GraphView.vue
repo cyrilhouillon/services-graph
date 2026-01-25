@@ -4,6 +4,7 @@
  * Implements Story 2.4: Display Graph with Cytoscape.js
  * Enhanced in Story 3.1: Filter Graph by Use Case
  * Enhanced in Story 3.4: Bidirectional graph exploration (expand parents/children)
+ * Enhanced in Story 3.5: Shared node visual distinction
  */
 
 import cytoscape, { type Core, type EventObject } from 'cytoscape'
@@ -13,6 +14,7 @@ import { useGraph } from '@/composables/useGraph'
 import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { useNodeSelection } from '@/composables/useNodeSelection'
 import { useDependencyTree } from '@/composables/useDependencyTree'
+import { useSharedNodes } from '@/composables/useSharedNodes'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { Graph, NodeData } from '@/types'
 
@@ -111,6 +113,12 @@ const {
   toggleParentsExpanded
 } = useDependencyTree()
 
+const {
+  isSharedNode,
+  getNodeUseCases,
+  showSharedOnly
+} = useSharedNodes()
+
 const selectedNode = ref<NodeData | null>(null)
 const tooltipNode = ref<{ label: string; depth?: number } | null>(null)
 const tooltipPosition = ref({ x: 0, y: 0 })
@@ -173,6 +181,18 @@ function getDepthColor(depth: number, max: number): string {
   const g = Math.round(166 + ratio * (140 - 166))
   const b = Math.round(255 + ratio * (180 - 255))
   return `rgb(${r}, ${g}, ${b})`
+}
+
+/**
+ * Get border styling for shared nodes based on use case count
+ * - 2 use cases: orange (#d29922) warning border
+ * - 3+ use cases: red (#f85149) error border
+ */
+function getSharedNodeBorderStyle(useCaseCount: number): { width: number; color: string } {
+  if (useCaseCount >= 3) {
+    return { width: 4, color: '#f85149' } // Red for high coupling
+  }
+  return { width: 3, color: '#d29922' } // Orange for moderate coupling
 }
 
 /**
@@ -317,6 +337,11 @@ function updateGraph(graphData: Graph): void {
 
   cy.add([...nodes, ...edges])
   cy.layout(layoutOptions).run()
+
+  // Apply shared node styling after layout
+  setTimeout(() => {
+    applySharedNodeStyling()
+  }, 200)
 }
 
 onMounted(() => {
@@ -484,6 +509,133 @@ watch([depthMap, maxDepth], () => {
 // Watch for depth limit changes
 watch(depthLimit, () => {
   applyVisibility()
+})
+
+/**
+ * Apply shared node styling (border and badge)
+ */
+function applySharedNodeStyling(): void {
+  if (!cy) return
+
+  const cyInstance = cy
+
+  cyInstance.batch(() => {
+    cyInstance.nodes().forEach(node => {
+      const nodeId = node.id()
+      const useCases = getNodeUseCases(nodeId)
+      const shared = useCases.length >= 2
+
+      if (shared) {
+        const { width, color } = getSharedNodeBorderStyle(useCases.length)
+        node.data('sharedCount', useCases.length)
+        node.addClass('shared-node')
+
+        // Apply shared node border (only if not depth-styled entry point)
+        const depth = getDepth(nodeId)
+        if (depth !== 0) {
+          node.animate({
+            style: {
+              'border-width': width,
+              'border-color': color,
+              'border-style': 'double'
+            },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        }
+      } else {
+        node.removeData('sharedCount')
+        node.removeClass('shared-node')
+      }
+    })
+  })
+}
+
+/**
+ * Apply "show shared only" filter effect
+ */
+function applyShowSharedOnlyFilter(): void {
+  if (!cy) return
+
+  const cyInstance = cy
+  const filterId = activeUseCaseFilter.value
+
+  cyInstance.batch(() => {
+    cyInstance.nodes().forEach(node => {
+      const nodeId = node.id()
+      const shared = isSharedNode(nodeId)
+
+      if (showSharedOnly.value) {
+        // When "show shared only" is active
+        if (!shared) {
+          node.animate({
+            style: { opacity: 0.15 },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        } else {
+          // Combine with UC filter if active
+          const matches = nodeMatchesFilter(node, filterId)
+          node.animate({
+            style: { opacity: matches ? 1 : 0.4 },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        }
+      } else {
+        // When "show shared only" is off, respect other filters
+        const matches = nodeMatchesFilter(node, filterId)
+        const visible = isNodeVisible(nodeId)
+
+        if (!visible) {
+          node.animate({
+            style: { opacity: 0 },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        } else {
+          node.animate({
+            style: { opacity: matches ? 1 : 0.15 },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        }
+      }
+    })
+
+    // Update edge visibility
+    cyInstance.edges().forEach(edge => {
+      const sourceId = edge.source()?.id()
+      const targetId = edge.target()?.id()
+      if (!sourceId || !targetId) return
+
+      const sourceShared = isSharedNode(sourceId)
+      const targetShared = isSharedNode(targetId)
+
+      if (showSharedOnly.value) {
+        const bothShared = sourceShared && targetShared
+        edge.animate({
+          style: { opacity: bothShared ? 0.7 : 0.1 },
+          duration: 150,
+          easing: 'ease-out'
+        })
+      } else {
+        const sourceVisible = isNodeVisible(sourceId)
+        const targetVisible = isNodeVisible(targetId)
+        const bothVisible = sourceVisible && targetVisible
+        edge.animate({
+          style: { opacity: bothVisible ? 0.7 : 0 },
+          duration: 150,
+          easing: 'ease-out'
+        })
+      }
+    })
+  })
+}
+
+// Watch for "show shared only" filter changes
+watch(showSharedOnly, () => {
+  applyShowSharedOnlyFilter()
 })
 
 // Watch for expansion changes - use computed for stable change detection

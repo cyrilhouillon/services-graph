@@ -4,6 +4,7 @@
  * Implements Story 2.5: Display Use Case List in Sidebar
  * Enhanced in Story 3.1: Filter Graph by Use Case
  * Enhanced in Story 3.2: Display Coupling Indicators Between Use Cases
+ * Enhanced in Story 3.5: Shared nodes list section
  */
 
 import { computed } from 'vue'
@@ -16,6 +17,7 @@ import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { UseCaseData } from '@/types'
 import CouplingIndicator from './CouplingIndicator.vue'
 import EntryPointList from './EntryPointList.vue'
+import SharedNodesList from './SharedNodesList.vue'
 
 const { graph, loading, error } = useGraph()
 const { activeUseCaseFilter, toggleFilter } = useFilters()
@@ -164,6 +166,9 @@ function handleEntryPointSelect(nodeId: string): void {
         </svg>
       </li>
     </ul>
+
+    <!-- Shared Nodes Section -->
+    <SharedNodesList v-if="!loading && !error && graph" />
 
     <!-- Entry Points Todo Section -->
     <section v-if="hasEntryPoints && !loading && !error && graph" class="entry-points-section">
