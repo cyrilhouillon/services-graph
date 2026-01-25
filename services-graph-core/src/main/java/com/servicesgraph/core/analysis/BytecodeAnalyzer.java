@@ -334,20 +334,32 @@ public class BytecodeAnalyzer {
      * scheduled tasks, or other methods that are called from outside the application.</p>
      *
      * <p>This method should be called after all nodes and edges have been added
-     * to the graph, as it relies on the complete incoming edges index.</p>
+     * to the graph, as it relies on the complete call graph structure.</p>
+     *
+     * <p>Entry points are marked with both:</p>
+     * <ul>
+     *   <li>{@link NodeType#ENTRY_POINT} - for backwards compatibility</li>
+     *   <li>{@link Node#isEntryPoint()} = true and {@link Node#getEntryPointType()} = "NO_CALLERS" - for explicit detection</li>
+     * </ul>
      *
      * @param graph the graph to analyze
      * @return the number of entry points detected
      */
     private int detectEntryPoints(Graph graph) {
-        int count = 0;
+        // Use EntryPointDetector to mark entryPoint and entryPointType fields
+        EntryPointDetector detector = new EntryPointDetector();
+        int count = detector.detectEntryPoints(graph);
+
+        // Also set NodeType.ENTRY_POINT for backwards compatibility
         for (Node node : graph.getNodes()) {
-            // Entry point = method with no incoming edges (no callers in the analyzed code)
-            if (graph.getIncomingEdges(node.getId()).isEmpty()) {
+            if (node.isEntryPoint()) {
                 node.setType(NodeType.ENTRY_POINT);
-                count++;
             }
         }
+
+        // Store entry point count in metadata for reporting
+        graph.getMetadata().setEntryPointCount(count);
+
         return count;
     }
 }

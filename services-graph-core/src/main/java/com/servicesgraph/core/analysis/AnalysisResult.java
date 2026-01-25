@@ -108,6 +108,18 @@ public class AnalysisResult {
     }
 
     /**
+     * Returns the number of entry points detected in the graph.
+     *
+     * <p>Entry points are methods with no incoming calls (no callers) within
+     * the analyzed codebase.</p>
+     *
+     * @return the entry point count
+     */
+    public int getEntryPointCount() {
+        return graph.getMetadata().getEntryPointCount();
+    }
+
+    /**
      * Returns the list of warning messages.
      *
      * <p>Warnings are generated for non-fatal issues like malformed class files
@@ -147,7 +159,8 @@ public class AnalysisResult {
         sb.append(classCount).append(" classes, ");
         sb.append(getMethodCount()).append(" methods, ");
         sb.append(getEdgeCount()).append(" edges, ");
-        sb.append(getUseCaseCount()).append(" use cases");
+        sb.append(getUseCaseCount()).append(" use cases, ");
+        sb.append(getEntryPointCount()).append(" entry points");
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");
         }

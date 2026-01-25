@@ -1,5 +1,6 @@
 package com.servicesgraph.core.analysis;
 
+import com.servicesgraph.annotations.UseCase;
 import com.servicesgraph.core.model.Edge;
 import com.servicesgraph.core.model.Node;
 import com.servicesgraph.core.model.NodeType;
@@ -97,6 +98,7 @@ public class ClassAnalyzer {
      * @return the analysis result containing nodes and edges
      * @throws NullPointerException if bytecode is null
      */
+    @UseCase("analyse")
     public Result analyze(byte[] bytecode) {
         Objects.requireNonNull(bytecode, "bytecode must not be null");
 

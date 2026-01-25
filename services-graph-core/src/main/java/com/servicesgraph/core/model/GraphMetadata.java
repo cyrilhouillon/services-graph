@@ -26,7 +26,7 @@ import java.util.Objects;
  *
  * @see Graph
  */
-@JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount"})
+@JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount", "entryPointCount"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class GraphMetadata {
 
@@ -35,6 +35,7 @@ public class GraphMetadata {
     private int nodeCount;
     private int edgeCount;
     private int useCaseCount;
+    private int entryPointCount;
 
     /**
      * Creates a new GraphMetadata with default values.
@@ -115,6 +116,25 @@ public class GraphMetadata {
         this.useCaseCount = useCaseCount;
     }
 
+    /**
+     * Returns the number of entry points in the graph.
+     *
+     * @return the entry point count
+     */
+    @JsonProperty("entryPointCount")
+    public int getEntryPointCount() {
+        return entryPointCount;
+    }
+
+    /**
+     * Sets the entry point count.
+     *
+     * @param entryPointCount the entry point count
+     */
+    public void setEntryPointCount(int entryPointCount) {
+        this.entryPointCount = entryPointCount;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -123,13 +143,14 @@ public class GraphMetadata {
         return nodeCount == that.nodeCount &&
                 edgeCount == that.edgeCount &&
                 useCaseCount == that.useCaseCount &&
+                entryPointCount == that.entryPointCount &&
                 Objects.equals(projectName, that.projectName) &&
                 Objects.equals(analyzedAt, that.analyzedAt);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount);
+        return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount, entryPointCount);
     }
 
     @Override
@@ -140,6 +161,7 @@ public class GraphMetadata {
                 ", nodeCount=" + nodeCount +
                 ", edgeCount=" + edgeCount +
                 ", useCaseCount=" + useCaseCount +
+                ", entryPointCount=" + entryPointCount +
                 '}';
     }
 }

@@ -48,7 +48,7 @@ import java.util.Set;
  * @see NodeType
  * @see Graph
  */
-@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceFile", "lineNumber"})
+@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceFile", "lineNumber", "entryPoint", "entryPointType"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Node {
 
@@ -61,6 +61,8 @@ public class Node {
     private final Set<String> useCases;
     private String sourceFile;
     private Integer lineNumber;
+    private boolean entryPoint;
+    private String entryPointType;
 
     /**
      * Creates a new Node with the specified properties.
@@ -95,6 +97,8 @@ public class Node {
      * @param useCases         the set of use case names
      * @param sourceFile       the source file name (optional)
      * @param lineNumber       the line number (optional)
+     * @param entryPoint       whether this node is an entry point (optional)
+     * @param entryPointType   the type of entry point detection (optional)
      */
     @JsonCreator
     public Node(
@@ -106,7 +110,9 @@ public class Node {
             @JsonProperty("type") NodeType type,
             @JsonProperty("useCases") Set<String> useCases,
             @JsonProperty("sourceFile") String sourceFile,
-            @JsonProperty("lineNumber") Integer lineNumber) {
+            @JsonProperty("lineNumber") Integer lineNumber,
+            @JsonProperty("entryPoint") Boolean entryPoint,
+            @JsonProperty("entryPointType") String entryPointType) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.label = Objects.requireNonNull(label, "label must not be null");
         this.className = Objects.requireNonNull(className, "className must not be null");
@@ -116,6 +122,8 @@ public class Node {
         this.useCases = useCases != null ? new HashSet<>(useCases) : new HashSet<>();
         this.sourceFile = sourceFile;
         this.lineNumber = lineNumber;
+        this.entryPoint = entryPoint != null && entryPoint;
+        this.entryPointType = entryPointType;
     }
 
     /**
@@ -343,6 +351,48 @@ public class Node {
         this.lineNumber = lineNumber;
     }
 
+    /**
+     * Returns whether this node is an entry point.
+     * Entry points are methods with no callers in the analyzed project.
+     *
+     * @return true if this node is an entry point
+     */
+    @JsonProperty("entryPoint")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public boolean isEntryPoint() {
+        return entryPoint;
+    }
+
+    /**
+     * Sets whether this node is an entry point.
+     *
+     * @param entryPoint true if this node should be marked as an entry point
+     */
+    public void setEntryPoint(boolean entryPoint) {
+        this.entryPoint = entryPoint;
+    }
+
+    /**
+     * Returns the type of entry point detection that identified this node.
+     * Common values include "NO_CALLERS", "REST_CONTROLLER", "ANNOTATED".
+     *
+     * @return the entry point type, or null if not an entry point
+     */
+    @JsonProperty("entryPointType")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public String getEntryPointType() {
+        return entryPointType;
+    }
+
+    /**
+     * Sets the entry point type.
+     *
+     * @param entryPointType the type of entry point detection
+     */
+    public void setEntryPointType(String entryPointType) {
+        this.entryPointType = entryPointType;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -375,6 +425,8 @@ public class Node {
         private NodeType type = NodeType.METHOD;
         private String sourceFile;
         private Integer lineNumber;
+        private boolean entryPoint;
+        private String entryPointType;
         private final Set<String> useCases = new HashSet<>();
 
         public Builder className(String className) {
@@ -407,6 +459,16 @@ public class Node {
             return this;
         }
 
+        public Builder entryPoint(boolean entryPoint) {
+            this.entryPoint = entryPoint;
+            return this;
+        }
+
+        public Builder entryPointType(String entryPointType) {
+            this.entryPointType = entryPointType;
+            return this;
+        }
+
         public Builder addUseCase(String useCase) {
             if (useCase != null) {
                 this.useCases.add(useCase);
@@ -420,6 +482,8 @@ public class Node {
             Node node = new Node(id, label, className, methodName, methodDescriptor, type);
             node.setSourceFile(sourceFile);
             node.setLineNumber(lineNumber);
+            node.setEntryPoint(entryPoint);
+            node.setEntryPointType(entryPointType);
             useCases.forEach(node::addUseCase);
             return node;
         }

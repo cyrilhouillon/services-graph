@@ -62,6 +62,24 @@ const mockNodeWithoutType: NodeData = {
   methodName: 'doSomething'
 }
 
+const mockNodeWithEntryPointFlag: NodeData = {
+  id: 'com.example.Controller.handle()V',
+  label: 'Controller.handle()',
+  className: 'com.example.Controller',
+  methodName: 'handle',
+  entryPoint: true,
+  entryPointType: 'NO_CALLERS'
+}
+
+const mockNodeWithEntryPointNoType: NodeData = {
+  id: 'com.example.Controller.handleNoType()V',
+  label: 'Controller.handleNoType()',
+  className: 'com.example.Controller',
+  methodName: 'handleNoType',
+  entryPoint: true
+  // entryPointType intentionally omitted to test fallback
+}
+
 describe('NodeDetailsPanel', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -314,6 +332,32 @@ describe('NodeDetailsPanel', () => {
       await flushPromises()
 
       expect(wrapper.find('.node-type-badge').exists()).toBe(false)
+    })
+
+    it('should_display_entry_point_badge_with_type_when_entryPoint_flag_is_true', async () => {
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNodeWithEntryPointFlag }
+      })
+      await flushPromises()
+
+      const badge = wrapper.find('.node-type-badge')
+      expect(badge.exists()).toBe(true)
+      expect(badge.text()).toContain('Entry Point')
+      expect(badge.text()).toContain('NO_CALLERS')
+      expect(badge.classes()).toContain('badge-entry')
+    })
+
+    it('should_display_entry_point_badge_with_fallback_when_entryPointType_is_missing', async () => {
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNodeWithEntryPointNoType }
+      })
+      await flushPromises()
+
+      const badge = wrapper.find('.node-type-badge')
+      expect(badge.exists()).toBe(true)
+      expect(badge.text()).toContain('Entry Point')
+      expect(badge.text()).toContain('detected')  // Fallback when entryPointType is undefined
+      expect(badge.classes()).toContain('badge-entry')
     })
   })
 

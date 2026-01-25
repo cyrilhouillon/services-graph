@@ -48,8 +48,19 @@ const sourceLocationPath = computed(() => {
 
 // Node type badge configuration
 const nodeTypeBadge = computed(() => {
-  const type = props.selectedNode?.type
-  switch (type) {
+  const node = props.selectedNode
+  if (!node) return null
+
+  // Check for entry point detection (new boolean field)
+  if (node.entryPoint) {
+    return {
+      label: `Entry Point (${node.entryPointType || 'detected'})`,
+      class: 'badge-entry'
+    }
+  }
+
+  // Fall back to NodeType enum
+  switch (node.type) {
     case 'ENTRY_POINT':
       return { label: 'Entry Point', class: 'badge-entry' }
     case 'OUTPUT_POINT':

@@ -30,6 +30,17 @@ interface DepthControlExposed {
   decrementDepth: () => void
 }
 
+// Graph statistics computed from metadata
+const graphStats = computed(() => {
+  if (!graph.value?.metadata) return null
+  const m = graph.value.metadata
+  return {
+    nodes: m.nodeCount ?? graph.value.elements.nodes.length,
+    edges: m.edgeCount ?? graph.value.elements.edges.length,
+    entryPoints: m.entryPointCount ?? 0
+  }
+})
+
 // Reference to GraphView for accessing selectedNode
 const graphViewRef = ref<(InstanceType<typeof GraphView> & GraphViewExposed) | null>(null)
 
@@ -133,6 +144,13 @@ onUnmounted(() => {
   <div class="app-container">
     <header class="app-header">
       <h1>services-graph</h1>
+      <div v-if="graphStats" class="graph-stats">
+        <span class="stat">{{ graphStats.nodes }} nodes</span>
+        <span class="stat-sep">|</span>
+        <span class="stat">{{ graphStats.edges }} edges</span>
+        <span class="stat-sep">|</span>
+        <span class="stat entry-points">{{ graphStats.entryPoints }} entry points</span>
+      </div>
       <div class="header-controls">
         <FilterIndicator />
         <DepthFilterControl ref="depthControlRef" />
@@ -172,6 +190,27 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-3);
   margin-left: var(--space-4);
+}
+
+.graph-stats {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--space-4);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.stat {
+  font-family: var(--font-mono);
+}
+
+.stat.entry-points {
+  color: #238636; /* GitHub success green for entry points */
+}
+
+.stat-sep {
+  color: var(--color-border);
 }
 
 .app-main {

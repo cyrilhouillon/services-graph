@@ -83,8 +83,8 @@ development_status:
   # Epic 4: Entry & Output Point Management
   # FRs: FR3, FR18, FR19, FR20, FR21, FR22, FR27, FR28
   # ============================================================
-  epic-4: backlog
-  4-1-auto-detect-entry-point-candidates: backlog
+  epic-4: in-progress
+  4-1-auto-detect-entry-point-candidates: done
   4-2-configure-entry-point-detection: backlog
   4-3-detect-output-points-external-calls: backlog
   4-4-configure-output-point-detection: backlog

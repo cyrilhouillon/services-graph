@@ -208,6 +208,72 @@ class GraphSerializationTest {
             assertThat(nodeData.has("sourceFile")).isFalse();
             assertThat(nodeData.has("lineNumber")).isFalse();
         }
+
+        @Test
+        @DisplayName("should serialize entry point fields when set")
+        void should_serialize_entry_point_fields_when_set() throws JsonProcessingException {
+            // Given
+            Node node = Node.builder()
+                    .className("com.example.Controller")
+                    .methodName("handleRequest")
+                    .methodDescriptor("()V")
+                    .entryPoint(true)
+                    .entryPointType("NO_CALLERS")
+                    .build();
+            graph.addNode(node);
+
+            // When
+            String json = objectMapper.writeValueAsString(graph);
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode nodeData = root.path("elements").path("nodes").get(0).path("data");
+
+            // Then
+            assertThat(nodeData.get("entryPoint").asBoolean()).isTrue();
+            assertThat(nodeData.get("entryPointType").asText()).isEqualTo("NO_CALLERS");
+        }
+
+        @Test
+        @DisplayName("should not include entryPoint field when false")
+        void should_not_include_entryPoint_field_when_false() throws JsonProcessingException {
+            // Given
+            Node node = Node.builder()
+                    .className("com.example.Service")
+                    .methodName("process")
+                    .methodDescriptor("()V")
+                    .build();
+            // Note: entryPoint defaults to false
+            graph.addNode(node);
+
+            // When
+            String json = objectMapper.writeValueAsString(graph);
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode nodeData = root.path("elements").path("nodes").get(0).path("data");
+
+            // Then - entryPoint should not be present when false (NON_DEFAULT)
+            assertThat(nodeData.has("entryPoint")).isFalse();
+            assertThat(nodeData.has("entryPointType")).isFalse();
+        }
+
+        @Test
+        @DisplayName("should serialize entry point count in metadata")
+        void should_serialize_entry_point_count_in_metadata() throws JsonProcessingException {
+            // Given
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+            graph.addNode(node);
+            graph.getMetadata().setEntryPointCount(5);
+
+            // When
+            String json = objectMapper.writeValueAsString(graph);
+            JsonNode root = objectMapper.readTree(json);
+            JsonNode metadata = root.path("metadata");
+
+            // Then
+            assertThat(metadata.get("entryPointCount").asInt()).isEqualTo(5);
+        }
     }
 
     @Nested

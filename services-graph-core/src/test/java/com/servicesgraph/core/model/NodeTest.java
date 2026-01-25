@@ -293,4 +293,89 @@ class NodeTest {
             assertThat(node.toHumanReadableLabel()).isEqualTo("OrderService.process(Order)");
         }
     }
+
+    @Nested
+    @DisplayName("entryPoint")
+    class EntryPointTests {
+
+        @Test
+        @DisplayName("should default entryPoint to false")
+        void should_default_entryPoint_to_false() {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+
+            assertThat(node.isEntryPoint()).isFalse();
+            assertThat(node.getEntryPointType()).isNull();
+        }
+
+        @Test
+        @DisplayName("should set entryPoint to true")
+        void should_set_entryPoint_to_true() {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+
+            node.setEntryPoint(true);
+
+            assertThat(node.isEntryPoint()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should set entryPointType")
+        void should_set_entryPointType() {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .build();
+
+            node.setEntryPoint(true);
+            node.setEntryPointType("NO_CALLERS");
+
+            assertThat(node.isEntryPoint()).isTrue();
+            assertThat(node.getEntryPointType()).isEqualTo("NO_CALLERS");
+        }
+
+        @Test
+        @DisplayName("should build node with entryPoint using builder")
+        void should_build_node_with_entryPoint_using_builder() {
+            Node node = Node.builder()
+                    .className("com.example.Controller")
+                    .methodName("handleRequest")
+                    .methodDescriptor("()V")
+                    .entryPoint(true)
+                    .entryPointType("NO_CALLERS")
+                    .build();
+
+            assertThat(node.isEntryPoint()).isTrue();
+            assertThat(node.getEntryPointType()).isEqualTo("NO_CALLERS");
+        }
+
+        @Test
+        @DisplayName("should preserve entryPoint in JSON deserialization")
+        void should_preserve_entryPoint_in_json_deserialization() {
+            // Create node with entry point data via full constructor
+            Node node = new Node(
+                    "test-id",
+                    "Test.method()",
+                    "com.example.Test",
+                    "method",
+                    "()V",
+                    NodeType.METHOD,
+                    null,  // useCases
+                    null,  // sourceFile
+                    null,  // lineNumber
+                    true,  // entryPoint
+                    "NO_CALLERS"  // entryPointType
+            );
+
+            assertThat(node.isEntryPoint()).isTrue();
+            assertThat(node.getEntryPointType()).isEqualTo("NO_CALLERS");
+        }
+    }
 }

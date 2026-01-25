@@ -41,10 +41,13 @@ const cytoscapeStyles: cytoscape.StylesheetJsonBlock[] = [
     }
   },
   {
-    selector: 'node[type="ENTRY_POINT"]',
+    // Entry points: methods with no callers in the analyzed codebase
+    // Both node[type="ENTRY_POINT"] and node[?entryPoint] are set together
+    // by BytecodeAnalyzer for backwards compatibility
+    selector: 'node[?entryPoint], node[type="ENTRY_POINT"]',
     style: {
       'border-width': 3,
-      'border-color': '#3fb950',
+      'border-color': '#238636',  // GitHub success green
       'border-style': 'solid'
     }
   },
