@@ -2,6 +2,7 @@
  * Tests for GraphView component
  * Story 2.4: Display Graph with Cytoscape.js
  * Story 3.1: Filter Graph by Use Case
+ * Story 3.4: View Descendant Dependencies for a Use Case
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -9,6 +10,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import type { Graph } from '@/types'
 import { _resetGraphState } from '@/composables/useGraph'
 import { _resetFilterState, useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
+import { _resetDependencyTreeState } from '@/composables/useDependencyTree'
 
 // Track animated styles for testing
 interface AnimatedNode {
@@ -36,15 +38,27 @@ function createCyMock() {
   const createNodeMock = (id: string, useCases: string[] | undefined) => {
     const nodeState: AnimatedNode = { id, useCases, animatedOpacity: null }
     animatedNodes.push(nodeState)
+    const nodeData: Record<string, unknown> = { id, useCases }
     return {
-      data: (key?: string) => {
+      id: () => id,
+      data: vi.fn((key?: string, value?: unknown) => {
+        if (value !== undefined) {
+          nodeData[key as string] = value
+          return
+        }
         if (key === 'useCases') return useCases
         if (key === 'id') return id
-        return { id, useCases }
-      },
-      animate: vi.fn((opts: { style: { opacity: number } }) => {
-        nodeState.animatedOpacity = opts.style.opacity
-      })
+        if (key) return nodeData[key]
+        return nodeData
+      }),
+      animate: vi.fn((opts: { style: Record<string, unknown> }) => {
+        if (opts.style.opacity !== undefined) {
+          nodeState.animatedOpacity = opts.style.opacity as number
+        }
+      }),
+      removeClass: vi.fn(),
+      addClass: vi.fn(),
+      removeData: vi.fn()
     }
   }
 
@@ -52,16 +66,19 @@ function createCyMock() {
     const edgeState: AnimatedEdge = { id, sourceId, targetId, animatedOpacity: null }
     animatedEdges.push(edgeState)
     return {
-      data: (key?: string) => {
+      id: () => id,
+      data: vi.fn((key?: string) => {
         if (key === 'id') return id
         if (key === 'source') return sourceId
         if (key === 'target') return targetId
         return { id, source: sourceId, target: targetId }
-      },
+      }),
       source: () => createNodeMock(sourceId, animatedNodes.find(n => n.id === sourceId)?.useCases),
       target: () => createNodeMock(targetId, animatedNodes.find(n => n.id === targetId)?.useCases),
-      animate: vi.fn((opts: { style: { opacity: number } }) => {
-        edgeState.animatedOpacity = opts.style.opacity
+      animate: vi.fn((opts: { style: Record<string, unknown> }) => {
+        if (opts.style.opacity !== undefined) {
+          edgeState.animatedOpacity = opts.style.opacity as number
+        }
       })
     }
   }
@@ -163,6 +180,7 @@ describe('GraphView', () => {
     vi.resetAllMocks()
     _resetGraphState() // Reset singleton state between tests
     _resetFilterState() // Reset filter state between tests
+    _resetDependencyTreeState() // Reset dependency tree state between tests
     // Reset the mock instance for each test
     cyMock = createCyMock()
   })
@@ -368,6 +386,8 @@ describe('GraphView', () => {
       await new Promise(resolve => setTimeout(resolve, 10))
       await flushPromises()
 
+      const batchCallsBefore = cyMock.batch.mock.calls.length
+
       // Apply then clear filter
       const { setFilter, clearFilter } = useFilters()
       setFilter('OrderCreation')
@@ -375,8 +395,9 @@ describe('GraphView', () => {
       clearFilter()
       await flushPromises()
 
-      // Verify batch was called twice (once for set, once for clear)
-      expect(cyMock.batch).toHaveBeenCalledTimes(2)
+      // Verify batch was called at least twice more (once for set, once for clear)
+      // Note: With Story 3.4, there may be additional batch calls for depth styling
+      expect(cyMock.batch.mock.calls.length - batchCallsBefore).toBeGreaterThanOrEqual(2)
 
       wrapper.unmount()
     })

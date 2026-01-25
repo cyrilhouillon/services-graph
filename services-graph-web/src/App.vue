@@ -3,6 +3,7 @@
  * Root App component - 3-column layout
  * Sidebar (240px) | Graph (flexible) | Details Panel (320px)
  * Enhanced in Story 3.1: Filter Graph by Use Case (keyboard shortcuts)
+ * Enhanced in Story 3.4: View Descendant Dependencies (depth control shortcuts)
  */
 
 import { ref, computed, onMounted, onUnmounted, type Ref } from 'vue'
@@ -10,8 +11,10 @@ import GraphView from './components/GraphView.vue'
 import UseCaseSidebar from './components/UseCaseSidebar.vue'
 import NodeDetailsPanel from './components/NodeDetailsPanel.vue'
 import FilterIndicator from './components/FilterIndicator.vue'
+import DepthFilterControl from './components/DepthFilterControl.vue'
 import { useFilters } from './composables/useFilters'
 import { useGraph } from './composables/useGraph'
+import { useDependencyTree } from './composables/useDependencyTree'
 import type { NodeData } from './types'
 
 // Type for GraphView's exposed interface
@@ -19,8 +22,17 @@ interface GraphViewExposed {
   selectedNode: Ref<NodeData | null>
 }
 
+// Type for DepthFilterControl's exposed interface
+interface DepthControlExposed {
+  incrementDepth: () => void
+  decrementDepth: () => void
+}
+
 // Reference to GraphView for accessing selectedNode
 const graphViewRef = ref<(InstanceType<typeof GraphView> & GraphViewExposed) | null>(null)
+
+// Reference to DepthFilterControl for keyboard shortcuts
+const depthControlRef = ref<(InstanceType<typeof DepthFilterControl> & DepthControlExposed) | null>(null)
 
 // Selected node from GraphView - reactive access via template ref
 const selectedNode = computed<NodeData | null>(() => {
@@ -28,13 +40,17 @@ const selectedNode = computed<NodeData | null>(() => {
 })
 
 // Keyboard shortcuts for filtering
-const { toggleFilter, clearFilter } = useFilters()
+const { toggleFilter, clearFilter, activeUseCaseFilter } = useFilters()
 const { graph } = useGraph()
+const { setDepthLimit } = useDependencyTree()
 
 /**
- * Handle keyboard shortcuts for filtering
+ * Handle keyboard shortcuts for filtering and depth control
  * Keys 1-9: Toggle filter for corresponding use case (sorted alphabetically)
  * Key 0: Clear all filters
+ * Keys +/=: Increase depth limit (when filter active)
+ * Keys -/_: Decrease depth limit (when filter active)
+ * Key A: Show all depths (reset depth limit)
  */
 function handleKeydown(event: KeyboardEvent): void {
   // Ignore if typing in an input field
@@ -55,12 +71,37 @@ function handleKeydown(event: KeyboardEvent): void {
     } else if (graph.value?.useCases) {
       // Sort use cases alphabetically (same order as sidebar)
       const sortedUCs = [...graph.value.useCases].sort((a, b) =>
-        a.name.localeCompare(b.name)
+        (a?.name ?? '').localeCompare(b?.name ?? '')
       )
       const uc = sortedUCs[num - 1]
       if (uc) {
         toggleFilter(uc.id)
       }
+    }
+    return
+  }
+
+  // Depth control shortcuts (only when filter is active)
+  if (activeUseCaseFilter.value) {
+    // Increase depth: + or =
+    if (key === '+' || key === '=') {
+      event.preventDefault()
+      depthControlRef.value?.incrementDepth()
+      return
+    }
+
+    // Decrease depth: - or _
+    if (key === '-' || key === '_') {
+      event.preventDefault()
+      depthControlRef.value?.decrementDepth()
+      return
+    }
+
+    // Reset to all depths: A or a
+    if (key === 'a' || key === 'A') {
+      event.preventDefault()
+      setDepthLimit(null)
+      return
     }
   }
 }
@@ -78,7 +119,10 @@ onUnmounted(() => {
   <div class="app-container">
     <header class="app-header">
       <h1>services-graph</h1>
-      <FilterIndicator />
+      <div class="header-controls">
+        <FilterIndicator />
+        <DepthFilterControl ref="depthControlRef" />
+      </div>
     </header>
     <main class="app-main">
       <UseCaseSidebar />
@@ -107,6 +151,13 @@ onUnmounted(() => {
   font-size: 1.25rem;
   font-weight: 600;
   margin: 0;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: var(--space-4);
 }
 
 .app-main {

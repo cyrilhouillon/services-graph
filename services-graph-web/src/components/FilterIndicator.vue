@@ -28,9 +28,9 @@ const filterInfo = computed(() => {
   // Find use case in graph data
   if (!graph.value?.useCases) return null
 
-  const index = graph.value.useCases.findIndex(uc => uc.id === filterId)
+  const index = graph.value.useCases.findIndex(uc => uc?.id === filterId)
   const uc = graph.value.useCases[index]
-  if (index < 0 || !uc) return null
+  if (index < 0 || !uc || !uc.name) return null
 
   return {
     name: uc.name,
@@ -65,7 +65,6 @@ const filterInfo = computed(() => {
   padding: var(--space-1) var(--space-3);
   background-color: var(--color-surface-elevated);
   border-radius: 16px;
-  margin-left: var(--space-4);
 }
 
 .filter-dot {

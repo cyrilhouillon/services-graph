@@ -8,6 +8,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import App from '../App.vue'
 import { _resetGraphState } from '@/composables/useGraph'
 import { _resetFilterState, useFilters } from '@/composables/useFilters'
+import { _resetDependencyTreeState, useDependencyTree } from '@/composables/useDependencyTree'
 import type { Graph } from '@/types'
 
 // Mock cytoscape
@@ -45,6 +46,7 @@ describe('App keyboard shortcuts', () => {
     vi.resetAllMocks()
     _resetGraphState()
     _resetFilterState()
+    _resetDependencyTreeState()
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -182,6 +184,117 @@ describe('App keyboard shortcuts', () => {
 
     // Key 3 should be Gamma (third alphabetically)
     expect(activeUseCaseFilter.value).toBe('gamma-uc')
+
+    wrapper.unmount()
+  })
+
+  it('should_reset_depth_to_all_with_a_key_when_filter_active', async () => {
+    // Set up depth limit first
+    const { setDepthLimit, depthLimit } = useDependencyTree()
+    setDepthLimit(2)
+    expect(depthLimit.value).toBe(2)
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    const { setFilter } = useFilters()
+
+    // Activate filter
+    setFilter('alpha-uc')
+    await flushPromises()
+
+    // Press 'a' to reset depth
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    await flushPromises()
+
+    expect(depthLimit.value).toBeNull()
+
+    wrapper.unmount()
+  })
+
+  it('should_ignore_depth_shortcuts_when_no_filter_active', async () => {
+    // Set up depth limit first
+    const { setDepthLimit, depthLimit } = useDependencyTree()
+    setDepthLimit(3)
+    expect(depthLimit.value).toBe(3)
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    // No filter active - press 'a' which should be ignored
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }))
+    await flushPromises()
+
+    // Depth should remain unchanged because no filter is active
+    expect(depthLimit.value).toBe(3)
+
+    wrapper.unmount()
+  })
+
+  it('should_ignore_plus_key_when_no_filter_active', async () => {
+    const { setDepthLimit, depthLimit } = useDependencyTree()
+    setDepthLimit(2)
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    // No filter active - press '+' which should be ignored
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '+' }))
+    await flushPromises()
+
+    // Depth should remain unchanged
+    expect(depthLimit.value).toBe(2)
+
+    wrapper.unmount()
+  })
+
+  it('should_ignore_minus_key_when_no_filter_active', async () => {
+    const { setDepthLimit, depthLimit } = useDependencyTree()
+    setDepthLimit(2)
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    // No filter active - press '-' which should be ignored
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-' }))
+    await flushPromises()
+
+    // Depth should remain unchanged
+    expect(depthLimit.value).toBe(2)
+
+    wrapper.unmount()
+  })
+
+  it('should_ignore_equals_key_when_no_filter_active', async () => {
+    const { setDepthLimit, depthLimit } = useDependencyTree()
+    setDepthLimit(2)
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    // No filter active - press '=' which should be ignored
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '=' }))
+    await flushPromises()
+
+    // Depth should remain unchanged
+    expect(depthLimit.value).toBe(2)
+
+    wrapper.unmount()
+  })
+
+  it('should_ignore_underscore_key_when_no_filter_active', async () => {
+    const { setDepthLimit, depthLimit } = useDependencyTree()
+    setDepthLimit(2)
+
+    const wrapper = mount(App)
+    await flushPromises()
+
+    // No filter active - press '_' which should be ignored
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '_' }))
+    await flushPromises()
+
+    // Depth should remain unchanged
+    expect(depthLimit.value).toBe(2)
 
     wrapper.unmount()
   })

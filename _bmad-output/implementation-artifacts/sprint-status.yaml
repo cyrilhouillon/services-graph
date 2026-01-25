@@ -75,7 +75,7 @@ development_status:
   3-1-filter-graph-by-use-case: done
   3-2-display-coupling-indicators-between-use-cases: done
   3-3-show-non-annotated-entry-points-todo-list: done
-  3-4-view-descendant-dependencies-for-a-use-case: backlog
+  3-4-view-descendant-dependencies-for-a-use-case: done
   3-5-identify-shared-classes-between-use-cases: backlog
   epic-3-retrospective: optional
 

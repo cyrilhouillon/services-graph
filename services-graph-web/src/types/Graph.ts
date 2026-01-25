@@ -49,7 +49,7 @@ export interface GraphMetadata {
 export interface UseCaseData {
   id: string
   name: string
-  entryPointId: string
+  entryPointId?: string  // Optional - may be inferred from nodeIds
   nodeIds: string[]
 }
 

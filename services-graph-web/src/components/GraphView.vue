@@ -3,6 +3,7 @@
  * GraphView component - Cytoscape.js graph visualization
  * Implements Story 2.4: Display Graph with Cytoscape.js
  * Enhanced in Story 3.1: Filter Graph by Use Case
+ * Enhanced in Story 3.4: Bidirectional graph exploration (expand parents/children)
  */
 
 import cytoscape, { type Core, type EventObject } from 'cytoscape'
@@ -11,6 +12,7 @@ import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
 import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { useNodeSelection } from '@/composables/useNodeSelection'
+import { useDependencyTree } from '@/composables/useDependencyTree'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { Graph, NodeData } from '@/types'
 
@@ -30,7 +32,7 @@ const cytoscapeStyles: cytoscape.StylesheetJsonBlock[] = [
       'color': '#c9d1d9',
       'text-outline-color': '#0d1117',
       'text-outline-width': 1,
-      'background-color': '#6e7681', // Default gray for non-annotated
+      'background-color': '#6e7681',
       'width': 50,
       'height': 50,
       'border-width': 0
@@ -67,7 +69,7 @@ const cytoscapeStyles: cytoscape.StylesheetJsonBlock[] = [
   }
 ]
 
-// fcose layout configuration for natural clustering
+// fcose layout configuration
 const layoutOptions = {
   name: 'fcose',
   animate: true,
@@ -93,9 +95,29 @@ let cy: Core | null = null
 const { graph, loading, error, refresh } = useGraph()
 const { activeUseCaseFilter, clearFilter } = useFilters()
 const { pendingSelection, clearPendingSelection } = useNodeSelection()
+const {
+  depthMap,
+  maxDepth,
+  depthLimit,
+  childrenExpanded,
+  parentsExpanded,
+  isNodeVisible,
+  getDepth,
+  hasChildren,
+  hasParents,
+  areChildrenExpanded,
+  areParentsExpanded,
+  toggleChildrenExpanded,
+  toggleParentsExpanded
+} = useDependencyTree()
+
 const selectedNode = ref<NodeData | null>(null)
-const tooltipNode = ref<{ label: string } | null>(null)
+const tooltipNode = ref<{ label: string; depth?: number } | null>(null)
 const tooltipPosition = ref({ x: 0, y: 0 })
+
+// Hovered node for expand controls
+const hoveredNodeId = ref<string | null>(null)
+const hoveredNodePosition = ref({ x: 0, y: 0 })
 
 // Build use case color map from graph data
 const useCaseColorMap = computed<Map<string, string>>(() => {
@@ -108,10 +130,28 @@ const useCaseColorMap = computed<Map<string, string>>(() => {
   return map
 })
 
+// Computed properties for hovered node expand controls
+// Show expand controls on hover if the node has neighbors (no filter required)
+const showExpandControls = computed(() => {
+  if (!hoveredNodeId.value) return false
+  return hasChildren(hoveredNodeId.value) || hasParents(hoveredNodeId.value)
+})
+
+const hoveredHasChildren = computed(() => hoveredNodeId.value ? hasChildren(hoveredNodeId.value) : false)
+const hoveredHasParents = computed(() => hoveredNodeId.value ? hasParents(hoveredNodeId.value) : false)
+const hoveredChildrenExpanded = computed(() => hoveredNodeId.value ? areChildrenExpanded(hoveredNodeId.value) : false)
+const hoveredParentsExpanded = computed(() => hoveredNodeId.value ? areParentsExpanded(hoveredNodeId.value) : false)
+
 // Tooltip positioning style
 const tooltipStyle = computed(() => ({
   left: `${tooltipPosition.value.x}px`,
   top: `${tooltipPosition.value.y}px`
+}))
+
+// Expand controls positioning style
+const expandControlsStyle = computed(() => ({
+  left: `${hoveredNodePosition.value.x}px`,
+  top: `${hoveredNodePosition.value.y + 35}px`
 }))
 
 /**
@@ -119,10 +159,20 @@ const tooltipStyle = computed(() => ({
  */
 function getNodeColor(useCases: string[] | undefined): string {
   const firstUC = useCases?.[0]
-  if (!firstUC) {
-    return UNASSIGNED_COLOR
-  }
+  if (!firstUC) return UNASSIGNED_COLOR
   return useCaseColorMap.value.get(firstUC) ?? UNASSIGNED_COLOR
+}
+
+/**
+ * Get depth-based color for a node
+ */
+function getDepthColor(depth: number, max: number): string {
+  if (max === 0) return '#58a6ff'
+  const ratio = depth / max
+  const r = Math.round(88 + ratio * (120 - 88))
+  const g = Math.round(166 + ratio * (140 - 166))
+  const b = Math.round(255 + ratio * (180 - 255))
+  return `rgb(${r}, ${g}, ${b})`
 }
 
 /**
@@ -134,7 +184,6 @@ function initCytoscape(): void {
   cy = cytoscape({
     container: container.value,
     style: cytoscapeStyles,
-    // Enable pan and zoom
     userZoomingEnabled: true,
     userPanningEnabled: true,
     boxSelectionEnabled: false,
@@ -155,18 +204,22 @@ function initCytoscape(): void {
     }
   })
 
-  // Node hover events - tooltip
+  // Node hover events - show expand controls
   cy.on('mouseover', 'node', (event: EventObject) => {
     const node = event.target
     const data = node.data() as NodeData
     const pos = node.renderedPosition()
 
-    // Show full method signature in tooltip
+    // Set hovered node for expand controls
+    hoveredNodeId.value = data.id
+    hoveredNodePosition.value = { x: pos.x, y: pos.y }
+
+    // Show tooltip
     const fullLabel = data.className
       ? `${data.className}.${data.methodName}()`
       : data.label
-
-    tooltipNode.value = { label: fullLabel }
+    const nodeDepth = getDepth(data.id)
+    tooltipNode.value = { label: fullLabel, depth: nodeDepth }
     tooltipPosition.value = { x: pos.x, y: pos.y - 40 }
 
     // Apply hover highlight
@@ -175,14 +228,59 @@ function initCytoscape(): void {
   })
 
   cy.on('mouseout', 'node', (event: EventObject) => {
-    tooltipNode.value = null
+    // Delay hiding to allow clicking on expand controls
+    setTimeout(() => {
+      // Only hide if mouse isn't over expand controls
+      const controls = document.querySelector('.expand-controls:hover')
+      if (!controls) {
+        hoveredNodeId.value = null
+        tooltipNode.value = null
+      }
+    }, 100)
 
-    // Remove hover highlight (unless selected)
     const node = event.target
     if (!node.selected()) {
       node.style('overlay-opacity', 0)
     }
   })
+
+  // Update node positions on viewport changes (pan/zoom)
+  cy.on('viewport', () => {
+    if (hoveredNodeId.value && cy) {
+      const node = cy.$id(hoveredNodeId.value)
+      if (node.length > 0) {
+        const pos = node.renderedPosition()
+        hoveredNodePosition.value = { x: pos.x, y: pos.y }
+        tooltipPosition.value = { x: pos.x, y: pos.y - 40 }
+      }
+    }
+  })
+}
+
+/**
+ * Handle expand children button click
+ */
+function onExpandChildren(): void {
+  if (hoveredNodeId.value) {
+    toggleChildrenExpanded(hoveredNodeId.value)
+  }
+}
+
+/**
+ * Handle expand parents button click
+ */
+function onExpandParents(): void {
+  if (hoveredNodeId.value) {
+    toggleParentsExpanded(hoveredNodeId.value)
+  }
+}
+
+/**
+ * Hide expand controls when mouse leaves
+ */
+function onExpandControlsLeave(): void {
+  hoveredNodeId.value = null
+  tooltipNode.value = null
 }
 
 /**
@@ -191,14 +289,11 @@ function initCytoscape(): void {
 function updateGraph(graphData: Graph): void {
   if (!cy) return
 
-  // Clear existing elements
   cy.elements().remove()
 
-  // Transform nodes with colors
   const nodes = graphData.elements.nodes.map((node) => ({
     data: {
       ...node.data,
-      // Truncate label for display
       label: node.data.label.length > 25
         ? node.data.label.substring(0, 22) + '...'
         : node.data.label
@@ -208,12 +303,9 @@ function updateGraph(graphData: Graph): void {
     }
   }))
 
-  // Transform edges with colors matching source node
   const edges = graphData.elements.edges.map((edge) => {
-    // Find source node to get its use case color
     const sourceNode = graphData.elements.nodes.find(n => n.data.id === edge.data.source)
     const edgeColor = sourceNode ? getNodeColor(sourceNode.data.useCases) : '#30363d'
-
     return {
       data: edge.data,
       style: {
@@ -223,17 +315,12 @@ function updateGraph(graphData: Graph): void {
     }
   })
 
-  // Add elements
   cy.add([...nodes, ...edges])
-
-  // Run layout
   cy.layout(layoutOptions).run()
 }
 
 onMounted(() => {
   initCytoscape()
-
-  // If graph is already loaded, update
   if (graph.value) {
     updateGraph(graph.value)
   }
@@ -243,41 +330,31 @@ onMounted(() => {
 watch(graph, (newGraph) => {
   if (newGraph) {
     updateGraph(newGraph)
-    // Clear filter when graph changes to avoid stale filter state
     clearFilter()
   }
 })
 
 /**
  * Check if a node matches the current filter
- * @param node - Cytoscape node element
- * @param filterId - Current filter ID (null = no filter)
- * @returns true if node should be fully visible
  */
 function nodeMatchesFilter(node: cytoscape.NodeSingular, filterId: string | null): boolean {
   if (filterId === null) return true
-
   const useCases = node.data('useCases') as string[] | undefined
-
   if (filterId === UNASSIGNED_FILTER_ID) {
     return !useCases || useCases.length === 0
   }
-
   return useCases?.includes(filterId) ?? false
 }
 
 /**
  * Apply filter effect to graph nodes and edges
- * Uses filter ID directly to determine visibility, avoiding race conditions
  */
 function applyFilter(filterId: string | null): void {
   if (!cy) return
 
-  // Capture cy reference to satisfy TypeScript inside callback
   const cyInstance = cy
 
   cyInstance.batch(() => {
-    // Apply node opacity based on filter
     cyInstance.nodes().forEach(node => {
       const matches = nodeMatchesFilter(node, filterId)
       node.animate({
@@ -287,11 +364,9 @@ function applyFilter(filterId: string | null): void {
       })
     })
 
-    // Apply edge opacity - edge dimmed if BOTH endpoints are dimmed
     cyInstance.edges().forEach(edge => {
       const sourceMatches = nodeMatchesFilter(edge.source(), filterId)
       const targetMatches = nodeMatchesFilter(edge.target(), filterId)
-      // Edge is dimmed if BOTH endpoints would be dimmed
       const bothDimmed = !sourceMatches && !targetMatches
       edge.animate({
         style: { opacity: bothDimmed ? 0.15 : 0.7 },
@@ -302,25 +377,136 @@ function applyFilter(filterId: string | null): void {
   })
 }
 
-// Watch for filter changes and apply visual effects
+// Watch for filter changes
 watch(activeUseCaseFilter, (filterId) => {
   applyFilter(filterId)
 })
 
-// Watch for node selection requests from other components (e.g., sidebar)
+/**
+ * Apply depth-based styling to nodes
+ */
+function applyDepthStyling(): void {
+  if (!cy) return
+
+  const cyInstance = cy
+  const filterId = activeUseCaseFilter.value
+
+  cyInstance.batch(() => {
+    if (!filterId || depthMap.value.size === 0) {
+      cyInstance.nodes().forEach(node => {
+        node.removeData('depth')
+      })
+      return
+    }
+
+    cyInstance.nodes().forEach(node => {
+      const nodeId = node.id()
+      const depth = getDepth(nodeId)
+
+      if (depth !== undefined) {
+        node.data('depth', depth)
+        const color = getDepthColor(depth, maxDepth.value)
+        node.animate({
+          style: {
+            'border-width': depth === 0 ? 3 : 2,
+            'border-color': depth === 0 ? '#3fb950' : color,
+            'border-opacity': 0.8
+          },
+          duration: 150,
+          easing: 'ease-out'
+        })
+      }
+    })
+  })
+}
+
+/**
+ * Apply visibility based on expansion state
+ */
+function applyVisibility(): void {
+  if (!cy || !graph.value) return
+
+  const cyInstance = cy
+  const filterId = activeUseCaseFilter.value
+
+  if (!filterId) return
+
+  try {
+    cyInstance.batch(() => {
+      cyInstance.nodes().forEach(node => {
+        const nodeId = node.id()
+        if (!nodeId) return
+
+        const visible = isNodeVisible(nodeId)
+
+        if (!visible) {
+          node.animate({
+            style: { opacity: 0 },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        } else {
+          const matches = nodeMatchesFilter(node, filterId)
+          node.animate({
+            style: { opacity: matches ? 1 : 0.15 },
+            duration: 150,
+            easing: 'ease-out'
+          })
+        }
+      })
+
+      cyInstance.edges().forEach(edge => {
+        const sourceId = edge.source()?.id()
+        const targetId = edge.target()?.id()
+        if (!sourceId || !targetId) return
+
+        const sourceVisible = isNodeVisible(sourceId)
+        const targetVisible = isNodeVisible(targetId)
+        const bothVisible = sourceVisible && targetVisible
+
+        edge.animate({
+          style: { opacity: bothVisible ? 0.7 : 0 },
+          duration: 150,
+          easing: 'ease-out'
+        })
+      })
+    })
+  } catch (e) {
+    console.error('Error in applyVisibility:', e)
+  }
+}
+
+// Watch for depth map changes
+watch([depthMap, maxDepth], () => {
+  applyDepthStyling()
+}, { deep: true })
+
+// Watch for depth limit changes
+watch(depthLimit, () => {
+  applyVisibility()
+})
+
+// Watch for expansion changes - use computed for stable change detection
+const expansionKey = computed(() => {
+  const childrenIds = [...childrenExpanded.value].sort().join(',')
+  const parentsIds = [...parentsExpanded.value].sort().join(',')
+  return `${childrenIds}|${parentsIds}`
+})
+
+watch(expansionKey, () => {
+  applyVisibility()
+})
+
+// Watch for node selection requests
 watch(pendingSelection, (request) => {
   if (!request || !cy) return
 
   const node = cy.$id(request.nodeId)
   if (node.length > 0) {
-    // Deselect all first
     cy.nodes().unselect()
-
-    // Select the requested node
     node.select()
     selectedNode.value = node.data() as NodeData
 
-    // Center on the node if requested
     if (request.center !== false) {
       cy.animate({
         center: { eles: node },
@@ -329,8 +515,6 @@ watch(pendingSelection, (request) => {
       })
     }
   }
-
-  // Clear the pending selection
   clearPendingSelection()
 })
 
@@ -339,7 +523,6 @@ onUnmounted(() => {
   cy = null
 })
 
-// Expose selectedNode for parent components
 defineExpose({
   selectedNode
 })
@@ -360,7 +543,7 @@ defineExpose({
       <button class="retry-button" @click="refresh">Retry</button>
     </div>
 
-    <!-- Empty state - no graph loaded -->
+    <!-- Empty state -->
     <div v-else-if="!graph" class="empty-state">
       <p class="empty-title">No graph loaded</p>
       <p class="empty-message">
@@ -381,7 +564,35 @@ defineExpose({
       class="node-tooltip"
       :style="tooltipStyle"
     >
+      <span v-if="tooltipNode.depth !== undefined" class="depth-badge">[{{ tooltipNode.depth }}]</span>
       {{ tooltipNode.label }}
+    </div>
+
+    <!-- Expand controls overlay -->
+    <div
+      v-if="showExpandControls"
+      class="expand-controls"
+      :style="expandControlsStyle"
+      @mouseleave="onExpandControlsLeave"
+    >
+      <button
+        v-if="hoveredHasParents"
+        class="expand-btn expand-parents"
+        :class="{ active: hoveredParentsExpanded }"
+        @click="onExpandParents"
+        :title="hoveredParentsExpanded ? 'Hide callers' : 'Show callers'"
+      >
+        ▲
+      </button>
+      <button
+        v-if="hoveredHasChildren"
+        class="expand-btn expand-children"
+        :class="{ active: hoveredChildrenExpanded }"
+        @click="onExpandChildren"
+        :title="hoveredChildrenExpanded ? 'Hide dependencies' : 'Show dependencies'"
+      >
+        ▼
+      </button>
     </div>
   </div>
 </template>
@@ -391,7 +602,7 @@ defineExpose({
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 0; /* Prevent grid blowout */
+  min-height: 0;
   background-color: var(--color-canvas);
 }
 
@@ -422,9 +633,7 @@ defineExpose({
 }
 
 @keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 }
 
 /* Error state */
@@ -515,8 +724,62 @@ defineExpose({
   white-space: nowrap;
   z-index: 100;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  /* Smooth appearance transition */
-  opacity: 1;
-  transition: opacity 0.15s ease-in-out;
+}
+
+.depth-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  margin-right: 4px;
+  background-color: var(--color-info);
+  color: #0d1117;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Expand controls */
+.expand-controls {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  z-index: 101;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.expand-btn {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.expand-btn:hover {
+  background: var(--color-info);
+  color: #0d1117;
+  border-color: var(--color-info);
+}
+
+.expand-btn.active {
+  background: var(--color-info);
+  color: #0d1117;
+  border-color: var(--color-info);
+}
+
+.expand-btn.active:hover {
+  background: var(--color-error);
+  border-color: var(--color-error);
 }
 </style>

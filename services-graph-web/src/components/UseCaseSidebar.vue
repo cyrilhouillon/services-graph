@@ -26,9 +26,9 @@ const { selectNode } = useNodeSelection()
 // Sorted use cases (alphabetically by name)
 const sortedUseCases = computed<UseCaseData[]>(() => {
   if (!graph.value?.useCases) return []
-  return [...graph.value.useCases].sort((a, b) =>
-    a.name.localeCompare(b.name)
-  )
+  return [...graph.value.useCases]
+    .filter(uc => uc && uc.name)  // Filter out any invalid use cases
+    .sort((a, b) => a.name.localeCompare(b.name))
 })
 
 // Count of non-annotated nodes

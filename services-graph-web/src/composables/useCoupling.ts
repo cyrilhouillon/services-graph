@@ -84,7 +84,8 @@ export function useCoupling(): UseCouplingReturn {
         return map
       }
 
-      const useCases = graph.value.useCases
+      // Filter out any invalid use cases (must have id and name)
+      const useCases = graph.value.useCases.filter(uc => uc && uc.id && uc.name)
 
       // Initialize all use cases with empty coupling
       for (const uc of useCases) {
