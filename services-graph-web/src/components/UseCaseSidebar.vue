@@ -10,13 +10,18 @@ import { computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
 import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { useCoupling } from '@/composables/useCoupling'
+import { useEntryPoints } from '@/composables/useEntryPoints'
+import { useNodeSelection } from '@/composables/useNodeSelection'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { UseCaseData } from '@/types'
 import CouplingIndicator from './CouplingIndicator.vue'
+import EntryPointList from './EntryPointList.vue'
 
 const { graph, loading, error } = useGraph()
 const { activeUseCaseFilter, toggleFilter } = useFilters()
 const { getCouplingForUseCase } = useCoupling()
+const { nonAnnotatedEntryPoints, nonAnnotatedCount, allAnnotated, hasEntryPoints } = useEntryPoints()
+const { selectNode } = useNodeSelection()
 
 // Sorted use cases (alphabetically by name)
 const sortedUseCases = computed<UseCaseData[]>(() => {
@@ -70,6 +75,13 @@ function handleUseCaseClick(useCaseId: string): void {
  */
 function handleUnassignedClick(): void {
   toggleFilter(UNASSIGNED_FILTER_ID)
+}
+
+/**
+ * Handle click on an entry point - select and center it in the graph
+ */
+function handleEntryPointSelect(nodeId: string): void {
+  selectNode(nodeId, true)
 }
 </script>
 
@@ -152,6 +164,27 @@ function handleUnassignedClick(): void {
         </svg>
       </li>
     </ul>
+
+    <!-- Entry Points Todo Section -->
+    <section v-if="hasEntryPoints && !loading && !error && graph" class="entry-points-section">
+      <h3 class="section-header">
+        <span>Entry Points</span>
+        <span class="section-count">({{ nonAnnotatedCount }})</span>
+      </h3>
+
+      <!-- Success state: all entry points annotated -->
+      <div v-if="allAnnotated" class="all-annotated-message">
+        <span class="success-icon" aria-hidden="true">&#10003;</span>
+        <span>All entry points are annotated!</span>
+      </div>
+
+      <!-- Todo list of non-annotated entry points -->
+      <EntryPointList
+        v-else
+        :entry-points="nonAnnotatedEntryPoints"
+        @select="handleEntryPointSelect"
+      />
+    </section>
   </aside>
 </template>
 
@@ -301,5 +334,44 @@ function handleUnassignedClick(): void {
   color: var(--color-text-muted);
   font-size: 12px;
   margin-top: var(--space-2);
+}
+
+/* Entry Points Section */
+.entry-points-section {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-3);
+  margin-top: auto;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin: 0 0 var(--space-2) 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.section-count {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.all-annotated-message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background-color: rgba(63, 185, 80, 0.1);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--color-success);
+}
+
+.success-icon {
+  font-size: 14px;
 }
 </style>

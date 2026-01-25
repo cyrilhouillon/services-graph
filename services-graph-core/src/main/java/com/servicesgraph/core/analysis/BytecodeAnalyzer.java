@@ -3,6 +3,7 @@ package com.servicesgraph.core.analysis;
 import com.servicesgraph.core.model.Edge;
 import com.servicesgraph.core.model.Graph;
 import com.servicesgraph.core.model.Node;
+import com.servicesgraph.core.model.NodeType;
 import com.servicesgraph.core.model.UseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,6 +104,10 @@ public class BytecodeAnalyzer {
                     .forEach(classFile -> analyzeClassFile(classFile, graph, resultBuilder));
         }
 
+        // Detect entry points after all nodes and edges are collected
+        int entryPointCount = detectEntryPoints(graph);
+        log.debug("Detected {} entry points", entryPointCount);
+
         AnalysisResult result = resultBuilder.build();
         log.info("Analysis complete: {}", result.getSummary());
 
@@ -130,6 +135,10 @@ public class BytecodeAnalyzer {
                     .filter(entry -> entry.getName().endsWith(".class"))
                     .forEach(entry -> analyzeJarEntry(jarFile, entry, graph, resultBuilder));
         }
+
+        // Detect entry points after all nodes and edges are collected
+        int entryPointCount = detectEntryPoints(graph);
+        log.debug("Detected {} entry points", entryPointCount);
 
         AnalysisResult result = resultBuilder.build();
         log.info("Analysis complete: {}", result.getSummary());
@@ -314,6 +323,31 @@ public class BytecodeAnalyzer {
 
         String label = Node.createHumanReadableLabel(className, methodName, descriptor);
         return new Node(nodeId, label, className, methodName, descriptor,
-                com.servicesgraph.core.model.NodeType.METHOD);
+                NodeType.METHOD);
+    }
+
+    /**
+     * Detects entry points in the graph.
+     *
+     * <p>An entry point is a method with no incoming edges (no callers) within
+     * the analyzed codebase. These are typically REST controllers, message listeners,
+     * scheduled tasks, or other methods that are called from outside the application.</p>
+     *
+     * <p>This method should be called after all nodes and edges have been added
+     * to the graph, as it relies on the complete incoming edges index.</p>
+     *
+     * @param graph the graph to analyze
+     * @return the number of entry points detected
+     */
+    private int detectEntryPoints(Graph graph) {
+        int count = 0;
+        for (Node node : graph.getNodes()) {
+            // Entry point = method with no incoming edges (no callers in the analyzed code)
+            if (graph.getIncomingEdges(node.getId()).isEmpty()) {
+                node.setType(NodeType.ENTRY_POINT);
+                count++;
+            }
+        }
+        return count;
     }
 }

@@ -10,6 +10,7 @@ import fcose from 'cytoscape-fcose'
 import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useGraph } from '@/composables/useGraph'
 import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
+import { useNodeSelection } from '@/composables/useNodeSelection'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { Graph, NodeData } from '@/types'
 
@@ -91,6 +92,7 @@ let cy: Core | null = null
 
 const { graph, loading, error, refresh } = useGraph()
 const { activeUseCaseFilter, clearFilter } = useFilters()
+const { pendingSelection, clearPendingSelection } = useNodeSelection()
 const selectedNode = ref<NodeData | null>(null)
 const tooltipNode = ref<{ label: string } | null>(null)
 const tooltipPosition = ref({ x: 0, y: 0 })
@@ -303,6 +305,33 @@ function applyFilter(filterId: string | null): void {
 // Watch for filter changes and apply visual effects
 watch(activeUseCaseFilter, (filterId) => {
   applyFilter(filterId)
+})
+
+// Watch for node selection requests from other components (e.g., sidebar)
+watch(pendingSelection, (request) => {
+  if (!request || !cy) return
+
+  const node = cy.$id(request.nodeId)
+  if (node.length > 0) {
+    // Deselect all first
+    cy.nodes().unselect()
+
+    // Select the requested node
+    node.select()
+    selectedNode.value = node.data() as NodeData
+
+    // Center on the node if requested
+    if (request.center !== false) {
+      cy.animate({
+        center: { eles: node },
+        duration: 200,
+        easing: 'ease-out'
+      })
+    }
+  }
+
+  // Clear the pending selection
+  clearPendingSelection()
 })
 
 onUnmounted(() => {
