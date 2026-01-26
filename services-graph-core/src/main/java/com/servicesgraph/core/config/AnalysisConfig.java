@@ -20,6 +20,12 @@ import java.util.List;
  *     - "*Config"
  *   forceInclude:
  *     - "*Controller.*"
+ *
+ * outputPoints:
+ *   exclude:
+ *     - "org.slf4j.**"
+ *   forceInclude:
+ *     - "org.springframework.jdbc.**"
  * }</pre>
  *
  * <p>This class is not thread-safe. Instances should not be shared across threads
@@ -27,11 +33,13 @@ import java.util.List;
  *
  * @see ConfigLoader
  * @see EntryPointConfig
+ * @see OutputPointConfig
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AnalysisConfig {
 
     private EntryPointConfig entryPoints = new EntryPointConfig();
+    private OutputPointConfig outputPoints = new OutputPointConfig();
 
     public EntryPointConfig getEntryPoints() {
         return entryPoints;
@@ -39,6 +47,14 @@ public class AnalysisConfig {
 
     public void setEntryPoints(EntryPointConfig entryPoints) {
         this.entryPoints = entryPoints;
+    }
+
+    public OutputPointConfig getOutputPoints() {
+        return outputPoints;
+    }
+
+    public void setOutputPoints(OutputPointConfig outputPoints) {
+        this.outputPoints = outputPoints;
     }
 
     /**
@@ -61,6 +77,45 @@ public class AnalysisConfig {
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class EntryPointConfig {
+
+        private List<String> exclude = new ArrayList<>();
+        private List<String> forceInclude = new ArrayList<>();
+
+        public List<String> getExclude() {
+            return exclude;
+        }
+
+        public void setExclude(List<String> exclude) {
+            this.exclude = exclude != null ? exclude : new ArrayList<>();
+        }
+
+        public List<String> getForceInclude() {
+            return forceInclude;
+        }
+
+        public void setForceInclude(List<String> forceInclude) {
+            this.forceInclude = forceInclude != null ? forceInclude : new ArrayList<>();
+        }
+
+        /**
+         * Returns true if any exclude or forceInclude patterns are configured.
+         */
+        public boolean hasPatterns() {
+            return !exclude.isEmpty() || !forceInclude.isEmpty();
+        }
+    }
+
+    /**
+     * Output point detection configuration.
+     *
+     * <p>Supports glob-style patterns applied to node IDs and labels:</p>
+     * <ul>
+     *   <li>{@code *} matches any characters within a single segment (no dots)</li>
+     *   <li>{@code **} matches any characters including dots (cross-package)</li>
+     * </ul>
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class OutputPointConfig {
 
         private List<String> exclude = new ArrayList<>();
         private List<String> forceInclude = new ArrayList<>();

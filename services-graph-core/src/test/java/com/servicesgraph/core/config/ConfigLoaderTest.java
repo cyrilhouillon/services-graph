@@ -143,4 +143,70 @@ class ConfigLoaderTest {
         // Empty YAML file parses to null, ConfigLoader should handle gracefully
         assertThat(config).isNotNull();
     }
+
+    // --- Output Point Config Tests ---
+
+    @Test
+    @DisplayName("should load output point config when valid yaml")
+    void should_load_output_point_config_when_valid_yaml(@TempDir Path tempDir) throws IOException {
+        Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+        Files.writeString(configFile, """
+                outputPoints:
+                  exclude:
+                    - "org.slf4j.**"
+                    - "org.apache.logging.**"
+                  forceInclude:
+                    - "org.springframework.jdbc.**"
+                """);
+
+        AnalysisConfig config = loader.loadConfig(tempDir);
+
+        assertThat(config.getOutputPoints().getExclude())
+                .containsExactly("org.slf4j.**", "org.apache.logging.**");
+        assertThat(config.getOutputPoints().getForceInclude())
+                .containsExactly("org.springframework.jdbc.**");
+    }
+
+    @Test
+    @DisplayName("should return empty output point config when missing")
+    void should_return_empty_output_point_config_when_missing(@TempDir Path tempDir) throws IOException {
+        Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+        Files.writeString(configFile, """
+                entryPoints:
+                  exclude:
+                    - "*Test"
+                """);
+
+        AnalysisConfig config = loader.loadConfig(tempDir);
+
+        assertThat(config.getOutputPoints()).isNotNull();
+        assertThat(config.getOutputPoints().hasPatterns()).isFalse();
+        assertThat(config.getOutputPoints().getExclude()).isEmpty();
+        assertThat(config.getOutputPoints().getForceInclude()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("should load both entry and output point config")
+    void should_load_both_entry_and_output_point_config(@TempDir Path tempDir) throws IOException {
+        Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+        Files.writeString(configFile, """
+                entryPoints:
+                  exclude:
+                    - "*Test"
+                  forceInclude:
+                    - "*Controller.*"
+                outputPoints:
+                  exclude:
+                    - "org.slf4j.**"
+                  forceInclude:
+                    - "com.rabbitmq.**"
+                """);
+
+        AnalysisConfig config = loader.loadConfig(tempDir);
+
+        assertThat(config.getEntryPoints().getExclude()).containsExactly("*Test");
+        assertThat(config.getEntryPoints().getForceInclude()).containsExactly("*Controller.*");
+        assertThat(config.getOutputPoints().getExclude()).containsExactly("org.slf4j.**");
+        assertThat(config.getOutputPoints().getForceInclude()).containsExactly("com.rabbitmq.**");
+    }
 }

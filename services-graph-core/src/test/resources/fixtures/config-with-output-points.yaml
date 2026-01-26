@@ -1,0 +1,13 @@
+entryPoints:
+  exclude:
+    - "*Test"
+    - "*Config"
+  forceInclude:
+    - "*Controller.*"
+
+outputPoints:
+  exclude:
+    - "org.slf4j.**"
+    - "org.apache.logging.**"
+  forceInclude:
+    - "org.springframework.jdbc.**"

@@ -530,7 +530,7 @@ class EntryPointDetectorTest {
         @Test
         @DisplayName("should convert single star to non-dot matcher")
         void should_convert_single_star_to_non_dot_matcher() {
-            String regex = EntryPointDetector.globToRegex("*Test");
+            String regex = PatternMatcher.globToRegex("*Test");
 
             assertThat("OrderTest").matches(regex);
             assertThat("Test").matches(regex);
@@ -540,7 +540,7 @@ class EntryPointDetectorTest {
         @Test
         @DisplayName("should convert double star to match across dots")
         void should_convert_double_star_to_match_across_dots() {
-            String regex = EntryPointDetector.globToRegex("**Test");
+            String regex = PatternMatcher.globToRegex("**Test");
 
             assertThat("OrderTest").matches(regex);
             assertThat("com.example.OrderTest").matches(regex);
@@ -549,7 +549,7 @@ class EntryPointDetectorTest {
         @Test
         @DisplayName("should escape dots")
         void should_escape_dots() {
-            String regex = EntryPointDetector.globToRegex("*Controller.*");
+            String regex = PatternMatcher.globToRegex("*Controller.*");
 
             assertThat("OrderController.create").matches(regex);
             assertThat("OrderControllerXcreate").doesNotMatch(regex); // dot is literal
@@ -558,7 +558,7 @@ class EntryPointDetectorTest {
         @Test
         @DisplayName("should handle complex patterns")
         void should_handle_complex_patterns() {
-            String regex = EntryPointDetector.globToRegex("**.controller.*Controller.*");
+            String regex = PatternMatcher.globToRegex("**.controller.*Controller.*");
 
             assertThat("com.example.controller.OrderController.create").matches(regex);
             assertThat("app.controller.UserController.get").matches(regex);

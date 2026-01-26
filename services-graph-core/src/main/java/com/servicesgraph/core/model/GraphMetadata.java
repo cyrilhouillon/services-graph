@@ -22,17 +22,23 @@ import java.util.Objects;
  *   "edgeCount": 67,
  *   "useCaseCount": 5,
  *   "entryPointCount": 8,
- *   "outputPointCount": 12
+ *   "excludedEntryPointCount": 2,
+ *   "forceIncludedEntryPointCount": 1,
+ *   "outputPointCount": 12,
+ *   "excludedOutputPointCount": 3,
+ *   "forceIncludedOutputPointCount": 0
  * }
  * }</pre>
  *
- * <p>Fields {@code excludedEntryPointCount} and {@code forceIncludedEntryPointCount}
- * are only included when non-zero (configured entry point rules).</p>
+ * <p>Fields {@code excludedEntryPointCount}, {@code forceIncludedEntryPointCount},
+ * {@code excludedOutputPointCount}, and {@code forceIncludedOutputPointCount}
+ * are only included when non-zero (configured detection rules).</p>
  *
  * @see Graph
  */
 @JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount", "entryPointCount",
-        "excludedEntryPointCount", "forceIncludedEntryPointCount", "outputPointCount"})
+        "excludedEntryPointCount", "forceIncludedEntryPointCount", "outputPointCount",
+        "excludedOutputPointCount", "forceIncludedOutputPointCount"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class GraphMetadata {
 
@@ -45,6 +51,8 @@ public class GraphMetadata {
     private int excludedEntryPointCount;
     private int forceIncludedEntryPointCount;
     private int outputPointCount;
+    private int excludedOutputPointCount;
+    private int forceIncludedOutputPointCount;
 
     /**
      * Creates a new GraphMetadata with default values.
@@ -193,6 +201,34 @@ public class GraphMetadata {
         this.outputPointCount = outputPointCount;
     }
 
+    /**
+     * Returns the number of output points excluded by configuration patterns.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("excludedOutputPointCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getExcludedOutputPointCount() {
+        return excludedOutputPointCount;
+    }
+
+    public void setExcludedOutputPointCount(int excludedOutputPointCount) {
+        this.excludedOutputPointCount = excludedOutputPointCount;
+    }
+
+    /**
+     * Returns the number of output points force-included by configuration patterns.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("forceIncludedOutputPointCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getForceIncludedOutputPointCount() {
+        return forceIncludedOutputPointCount;
+    }
+
+    public void setForceIncludedOutputPointCount(int forceIncludedOutputPointCount) {
+        this.forceIncludedOutputPointCount = forceIncludedOutputPointCount;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -205,6 +241,8 @@ public class GraphMetadata {
                 excludedEntryPointCount == that.excludedEntryPointCount &&
                 forceIncludedEntryPointCount == that.forceIncludedEntryPointCount &&
                 outputPointCount == that.outputPointCount &&
+                excludedOutputPointCount == that.excludedOutputPointCount &&
+                forceIncludedOutputPointCount == that.forceIncludedOutputPointCount &&
                 Objects.equals(projectName, that.projectName) &&
                 Objects.equals(analyzedAt, that.analyzedAt);
     }
@@ -212,7 +250,8 @@ public class GraphMetadata {
     @Override
     public int hashCode() {
         return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount,
-                entryPointCount, excludedEntryPointCount, forceIncludedEntryPointCount, outputPointCount);
+                entryPointCount, excludedEntryPointCount, forceIncludedEntryPointCount,
+                outputPointCount, excludedOutputPointCount, forceIncludedOutputPointCount);
     }
 
     @Override
@@ -227,6 +266,8 @@ public class GraphMetadata {
                 ", excludedEntryPointCount=" + excludedEntryPointCount +
                 ", forceIncludedEntryPointCount=" + forceIncludedEntryPointCount +
                 ", outputPointCount=" + outputPointCount +
+                ", excludedOutputPointCount=" + excludedOutputPointCount +
+                ", forceIncludedOutputPointCount=" + forceIncludedOutputPointCount +
                 '}';
     }
 }

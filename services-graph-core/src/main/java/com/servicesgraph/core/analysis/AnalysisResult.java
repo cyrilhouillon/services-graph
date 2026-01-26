@@ -192,6 +192,22 @@ public class AnalysisResult {
 
         sb.append(", ").append(getOutputPointCount()).append(" output points");
 
+        int excludedOutput = graph.getMetadata().getExcludedOutputPointCount();
+        int forceIncludedOutput = graph.getMetadata().getForceIncludedOutputPointCount();
+        if (excludedOutput > 0 || forceIncludedOutput > 0) {
+            sb.append(" (");
+            if (excludedOutput > 0) {
+                sb.append(excludedOutput).append(" excluded");
+            }
+            if (excludedOutput > 0 && forceIncludedOutput > 0) {
+                sb.append(", ");
+            }
+            if (forceIncludedOutput > 0) {
+                sb.append(forceIncludedOutput).append(" force-included");
+            }
+            sb.append(")");
+        }
+
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");
         }

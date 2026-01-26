@@ -1,0 +1,125 @@
+package com.servicesgraph.core.analysis;
+
+import com.servicesgraph.core.model.Graph;
+import com.servicesgraph.core.model.Node;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DisplayName("AnalysisResult")
+class AnalysisResultTest {
+
+    @Nested
+    @DisplayName("getSummary")
+    class GetSummaryTests {
+
+        @Test
+        @DisplayName("should include output point count in summary")
+        void should_include_output_point_count_in_summary() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setOutputPointCount(5);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            assertThat(result.getSummary()).contains("5 output points");
+        }
+
+        @Test
+        @DisplayName("should show excluded output points in parentheses")
+        void should_show_excluded_output_points_in_parentheses() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setOutputPointCount(3);
+            graph.getMetadata().setExcludedOutputPointCount(2);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            assertThat(result.getSummary()).contains("3 output points (2 excluded)");
+        }
+
+        @Test
+        @DisplayName("should show force-included output points in parentheses")
+        void should_show_force_included_output_points_in_parentheses() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setOutputPointCount(4);
+            graph.getMetadata().setForceIncludedOutputPointCount(1);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            assertThat(result.getSummary()).contains("4 output points (1 force-included)");
+        }
+
+        @Test
+        @DisplayName("should show both excluded and force-included output points")
+        void should_show_both_excluded_and_force_included_output_points() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setOutputPointCount(5);
+            graph.getMetadata().setExcludedOutputPointCount(3);
+            graph.getMetadata().setForceIncludedOutputPointCount(1);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            assertThat(result.getSummary()).contains("5 output points (3 excluded, 1 force-included)");
+        }
+
+        @Test
+        @DisplayName("should not show parentheses when no output point config applied")
+        void should_not_show_parentheses_when_no_output_point_config_applied() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setOutputPointCount(5);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            String summary = result.getSummary();
+            assertThat(summary).contains("5 output points");
+            assertThat(summary).doesNotContain("output points (");
+        }
+
+        @Test
+        @DisplayName("should show entry point and output point config breakdown together")
+        void should_show_entry_point_and_output_point_config_breakdown_together() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setEntryPointCount(10);
+            graph.getMetadata().setExcludedEntryPointCount(2);
+            graph.getMetadata().setOutputPointCount(8);
+            graph.getMetadata().setExcludedOutputPointCount(3);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            String summary = result.getSummary();
+            assertThat(summary).contains("10 entry points (2 excluded)");
+            assertThat(summary).contains("8 output points (3 excluded)");
+        }
+    }
+}

@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * Detects entry point candidates in a call graph.
@@ -130,10 +129,10 @@ public class EntryPointDetector {
         }
 
         // Step 2: Apply exclude patterns
-        List<Pattern> excludePatterns = compileGlobPatterns(config.getExclude());
+        List<Pattern> excludePatterns = PatternMatcher.compileGlobPatterns(config.getExclude());
         int excluded = 0;
         for (Node node : graph.getNodes()) {
-            if (node.isEntryPoint() && matchesAnyPattern(node, excludePatterns)) {
+            if (node.isEntryPoint() && PatternMatcher.matchesAnyPattern(node, excludePatterns)) {
                 node.setEntryPoint(false);
                 node.setEntryPointType(null);
                 excluded++;
@@ -141,10 +140,10 @@ public class EntryPointDetector {
         }
 
         // Step 3: Apply forceInclude patterns (wins over exclude)
-        List<Pattern> forceIncludePatterns = compileGlobPatterns(config.getForceInclude());
+        List<Pattern> forceIncludePatterns = PatternMatcher.compileGlobPatterns(config.getForceInclude());
         int forceIncluded = 0;
         for (Node node : graph.getNodes()) {
-            if (!node.isEntryPoint() && matchesAnyPattern(node, forceIncludePatterns)) {
+            if (!node.isEntryPoint() && PatternMatcher.matchesAnyPattern(node, forceIncludePatterns)) {
                 node.setEntryPoint(true);
                 node.setEntryPointType(TYPE_FORCE_INCLUDED);
                 forceIncluded++;
@@ -155,72 +154,6 @@ public class EntryPointDetector {
         log.info("Entry points: {} detected, {} excluded, {} force-included \u2192 {} final",
                 detected, excluded, forceIncluded, finalCount);
         return new EntryPointResult(finalCount, excluded, forceIncluded);
-    }
-
-    /**
-     * Pre-compiles glob patterns into regex {@link Pattern} objects.
-     */
-    List<Pattern> compileGlobPatterns(List<String> globs) {
-        if (globs == null || globs.isEmpty()) {
-            return List.of();
-        }
-        return globs.stream()
-                .map(EntryPointDetector::globToRegex)
-                .map(Pattern::compile)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Converts a glob pattern to a regex string.
-     *
-     * <p>Only {@code *} and {@code **} are supported as glob wildcards.
-     * The {@code ?} character is treated as a literal (not as a single-character wildcard).</p>
-     *
-     * <ul>
-     *   <li>{@code **} matches any character sequence including dots (cross-package)</li>
-     *   <li>{@code *} matches any character sequence within a segment (no dots)</li>
-     *   <li>All other regex meta-characters are escaped</li>
-     * </ul>
-     */
-    static String globToRegex(String glob) {
-        StringBuilder sb = new StringBuilder();
-        int i = 0;
-        while (i < glob.length()) {
-            char c = glob.charAt(i);
-            if (c == '*' && i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
-                sb.append(".*");
-                i += 2;
-            } else if (c == '*') {
-                sb.append("[^.]*");
-                i++;
-            } else if (c == '.') {
-                sb.append("\\.");
-                i++;
-            } else if ("()[]{}+?^$|\\".indexOf(c) >= 0) {
-                sb.append('\\').append(c);
-                i++;
-            } else {
-                sb.append(c);
-                i++;
-            }
-        }
-        return sb.toString();
-    }
-
-    /**
-     * Checks if a node's ID or label matches any of the compiled patterns.
-     */
-    private boolean matchesAnyPattern(Node node, List<Pattern> patterns) {
-        if (patterns.isEmpty()) {
-            return false;
-        }
-        for (Pattern pattern : patterns) {
-            if (pattern.matcher(node.getId()).matches()
-                    || pattern.matcher(node.getLabel()).matches()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private int countEntryPoints(Graph graph) {

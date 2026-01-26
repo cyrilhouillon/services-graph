@@ -411,7 +411,9 @@ public class BytecodeAnalyzer {
      */
     private int detectOutputPoints(Graph graph) {
         OutputPointDetector detector = new OutputPointDetector();
-        int count = detector.detectOutputPoints(graph, analyzedClassNames);
+        OutputPointResult result = analysisConfig != null
+                ? detector.detectOutputPointsWithResult(graph, analyzedClassNames, analysisConfig.getOutputPoints())
+                : detector.detectOutputPointsWithResult(graph, analyzedClassNames, null);
 
         // Also set NodeType.OUTPUT_POINT for consistency
         for (Node node : graph.getNodes()) {
@@ -420,7 +422,11 @@ public class BytecodeAnalyzer {
             }
         }
 
-        graph.getMetadata().setOutputPointCount(count);
-        return count;
+        // Store output point counts in metadata for reporting
+        graph.getMetadata().setOutputPointCount(result.finalCount());
+        graph.getMetadata().setExcludedOutputPointCount(result.excludedCount());
+        graph.getMetadata().setForceIncludedOutputPointCount(result.forceIncludedCount());
+
+        return result.finalCount();
     }
 }
