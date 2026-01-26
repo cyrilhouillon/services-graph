@@ -7,6 +7,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import NodeDetailsPanel from '../NodeDetailsPanel.vue'
 import { _resetGraphState } from '@/composables/useGraph'
+import { _resetFilterState, useFilters } from '@/composables/useFilters'
+import { _resetOutputPointsState } from '@/composables/useOutputPoints'
+import { _resetSharedNodesState } from '@/composables/useSharedNodes'
+import { _resetNodeSelectionState, useNodeSelection } from '@/composables/useNodeSelection'
 import type { NodeData } from '@/types'
 
 // Mock graph response for use case colors
@@ -102,6 +106,10 @@ describe('NodeDetailsPanel', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     _resetGraphState()
+    _resetFilterState()
+    _resetOutputPointsState()
+    _resetSharedNodesState()
+    _resetNodeSelectionState()
 
     // Mock fetch for useGraph
     global.fetch = vi.fn().mockResolvedValue({
@@ -494,6 +502,135 @@ describe('NodeDetailsPanel', () => {
       expect(consoleError).toHaveBeenCalled()
 
       consoleError.mockRestore()
+    })
+  })
+
+  // Story 4.5: Downstream output points
+  describe('Downstream output points', () => {
+    // Graph with edges and output points for downstream BFS
+    const mockGraphWithDownstream = {
+      elements: {
+        nodes: [
+          { data: { id: 'controller', label: 'Controller.create()', className: 'com.example.Controller', methodName: 'create', type: 'ENTRY_POINT', useCases: ['uc1'], entryPoint: true } },
+          { data: { id: 'service', label: 'Service.process()', className: 'com.example.Service', methodName: 'process', type: 'METHOD', useCases: ['uc1'] } },
+          { data: { id: 'db', label: 'JdbcTemplate.query()', className: 'org.jdbc.JdbcTemplate', methodName: 'query', type: 'OUTPUT_POINT', useCases: ['uc1'], outputPoint: true, outputPointType: 'EXTERNAL_CALL' } },
+          { data: { id: 'mq', label: 'RabbitTemplate.send()', className: 'org.rabbit.RabbitTemplate', methodName: 'send', type: 'OUTPUT_POINT', useCases: ['uc1'], outputPoint: true, outputPointType: 'FORCE_INCLUDED' } }
+        ],
+        edges: [
+          { data: { id: 'e1', source: 'controller', target: 'service' } },
+          { data: { id: 'e2', source: 'service', target: 'db' } },
+          { data: { id: 'e3', source: 'service', target: 'mq' } }
+        ]
+      },
+      useCases: [
+        { id: 'uc1', name: 'OrderCreation', entryPointId: 'controller', nodeIds: ['controller', 'service', 'db', 'mq'] }
+      ],
+      metadata: {}
+    }
+
+    const mockNonOutputNode: NodeData = {
+      id: 'controller',
+      label: 'Controller.create()',
+      className: 'com.example.Controller',
+      methodName: 'create',
+      type: 'ENTRY_POINT',
+      useCases: ['uc1'],
+      entryPoint: true
+    }
+
+    const mockOutputNode: NodeData = {
+      id: 'db',
+      label: 'JdbcTemplate.query()',
+      className: 'org.jdbc.JdbcTemplate',
+      methodName: 'query',
+      type: 'OUTPUT_POINT',
+      useCases: ['uc1'],
+      outputPoint: true,
+      outputPointType: 'EXTERNAL_CALL'
+    }
+
+    it('should_not_show_downstream_section_when_node_is_output_point', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithDownstream)
+      })
+
+      const { setFilter } = useFilters()
+      setFilter('uc1')
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockOutputNode }
+      })
+      await flushPromises()
+
+      expect(wrapper.find('.output-point-list').exists()).toBe(false)
+    })
+
+    it('should_not_show_downstream_section_when_no_filter_active', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithDownstream)
+      })
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNonOutputNode }
+      })
+      await flushPromises()
+
+      // No filter active, so downstream section should not appear
+      expect(wrapper.find('.output-point-list').exists()).toBe(false)
+    })
+
+    it('should_show_downstream_output_points_when_filter_active_and_node_selected', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithDownstream)
+      })
+
+      const { setFilter } = useFilters()
+      setFilter('uc1')
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNonOutputNode }
+      })
+      await flushPromises()
+
+      // Should show downstream section with 2 output points
+      const items = wrapper.findAll('.output-point-item')
+      expect(items.length).toBe(2)
+
+      // Should show count in section title
+      const sectionTitles = wrapper.findAll('.section-title')
+      const outputSection = sectionTitles.find(s => s.text().includes('Output Points'))
+      expect(outputSection).toBeTruthy()
+      expect(outputSection!.text()).toContain('2')
+    })
+
+    it('should_select_node_when_downstream_output_point_clicked', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithDownstream)
+      })
+
+      const { setFilter } = useFilters()
+      setFilter('uc1')
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNonOutputNode }
+      })
+      await flushPromises()
+
+      const items = wrapper.findAll('.output-point-item')
+      expect(items.length).toBeGreaterThan(0)
+      await items[0].trigger('click')
+
+      // Verify node selection was triggered
+      const { pendingSelection } = useNodeSelection()
+      expect(pendingSelection.value).not.toBeNull()
     })
   })
 })

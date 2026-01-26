@@ -11,6 +11,7 @@ import UseCaseSidebar from '../UseCaseSidebar.vue'
 import { _resetGraphState } from '@/composables/useGraph'
 import { _resetFilterState, useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { _resetCouplingState } from '@/composables/useCoupling'
+import { _resetOutputPointsState } from '@/composables/useOutputPoints'
 
 // Mock graph data with use cases in non-alphabetical order
 const mockGraph = {
@@ -57,6 +58,25 @@ const mockGraphNoUseCases = {
   metadata: {}
 }
 
+// Mock graph with output points for a use case
+const mockGraphWithOutputPoints = {
+  elements: {
+    nodes: [
+      { data: { id: 'n1', label: 'Controller.create()', useCases: ['uc1'], type: 'ENTRY_POINT', entryPoint: true } },
+      { data: { id: 'n2', label: 'JdbcTemplate.query()', useCases: ['uc1'], type: 'OUTPUT_POINT', outputPoint: true, outputPointType: 'EXTERNAL_CALL' } },
+      { data: { id: 'n3', label: 'RabbitTemplate.send()', useCases: ['uc1'], type: 'OUTPUT_POINT', outputPoint: true, outputPointType: 'FORCE_INCLUDED' } },
+      { data: { id: 'n4', label: 'Service.process()', useCases: ['uc1'], type: 'METHOD' } },
+      { data: { id: 'n5', label: 'Handler.handle()', useCases: ['uc2'], type: 'ENTRY_POINT', entryPoint: true } }
+    ],
+    edges: []
+  },
+  useCases: [
+    { id: 'uc1', name: 'OrderCreation', entryPointId: 'n1', nodeIds: ['n1', 'n2', 'n3', 'n4'] },
+    { id: 'uc2', name: 'Authentication', entryPointId: 'n5', nodeIds: ['n5'] }
+  ],
+  metadata: {}
+}
+
 // Mock graph with coupling (shared nodes between use cases)
 const mockGraphWithCoupling = {
   elements: {
@@ -81,6 +101,7 @@ describe('UseCaseSidebar', () => {
     _resetGraphState() // Reset singleton state between tests
     _resetFilterState() // Reset filter state between tests
     _resetCouplingState() // Reset coupling state between tests
+    _resetOutputPointsState() // Reset output points state between tests
   })
 
   it('should_render_use_cases_when_graph_loaded', async () => {
@@ -513,5 +534,113 @@ describe('UseCaseSidebar', () => {
     await couplingIndicator.trigger('mouseenter')
 
     expect(wrapper.find('.coupling-tooltip').exists()).toBe(true)
+  })
+
+  // Story 4.5: Output Points per Use Case
+  it('should_not_show_output_points_section_when_no_filter_active', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithOutputPoints)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    expect(wrapper.find('.output-points-section').exists()).toBe(false)
+  })
+
+  it('should_show_output_points_section_when_use_case_filter_active', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithOutputPoints)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    // Set filter directly to OrderCreation (uc1) which has 2 output points
+    const { setFilter } = useFilters()
+    setFilter('uc1')
+    await wrapper.vm.$nextTick()
+
+    const section = wrapper.find('.output-points-section')
+    expect(section.exists()).toBe(true)
+    expect(section.text()).toContain('Output Points')
+    expect(section.text()).toContain('(2)')
+  })
+
+  it('should_list_output_points_with_method_signature_and_badge', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithOutputPoints)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const { setFilter } = useFilters()
+    setFilter('uc1')
+    await wrapper.vm.$nextTick()
+
+    const outputPointItems = wrapper.findAll('.output-point-item')
+    expect(outputPointItems.length).toBe(2)
+
+    // Check labels (sorted alphabetically: JdbcTemplate < RabbitTemplate)
+    const labels = wrapper.findAll('.output-point-label')
+    expect(labels[0].text()).toBe('JdbcTemplate.query()')
+    expect(labels[1].text()).toBe('RabbitTemplate.send()')
+
+    // Check badges
+    const badges = wrapper.findAll('.output-point-badge')
+    expect(badges[0].text()).toBe('EXT') // EXTERNAL_CALL
+    expect(badges[1].text()).toBe('FORCED') // FORCE_INCLUDED
+  })
+
+  it('should_show_empty_state_when_use_case_has_no_output_points', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithOutputPoints)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    // Filter to Authentication (uc2) which has no output points
+    const { setFilter } = useFilters()
+    setFilter('uc2')
+    await wrapper.vm.$nextTick()
+
+    const section = wrapper.find('.output-points-section')
+    expect(section.exists()).toBe(true)
+    expect(section.find('.output-points-empty').exists()).toBe(true)
+    expect(section.text()).toContain('No output points')
+  })
+
+  it('should_select_node_in_graph_when_output_point_clicked', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(mockGraphWithOutputPoints)
+    })
+
+    const wrapper = mount(UseCaseSidebar)
+    await flushPromises()
+
+    const { setFilter } = useFilters()
+    setFilter('uc1')
+    await wrapper.vm.$nextTick()
+
+    const outputPointItems = wrapper.findAll('.output-point-item')
+    await outputPointItems[0].trigger('click')
+
+    // Verify node selection was triggered via useNodeSelection
+    const { useNodeSelection } = await import('@/composables/useNodeSelection')
+    const { pendingSelection } = useNodeSelection()
+    expect(pendingSelection.value).not.toBeNull()
+    expect(pendingSelection.value?.nodeId).toBe('n2') // JdbcTemplate is first alphabetically
   })
 })

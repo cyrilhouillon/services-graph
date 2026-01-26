@@ -88,7 +88,7 @@ development_status:
   4-2-configure-entry-point-detection: done
   4-3-detect-output-points-external-calls: done
   4-4-configure-output-point-detection: done
-  4-5-display-output-points-per-use-case: backlog
+  4-5-display-output-points-per-use-case: done
   4-6-show-use-cases-per-output-point: backlog
   4-7-configure-analysis-scope-packages-to-analyze: backlog
   epic-4-retrospective: optional

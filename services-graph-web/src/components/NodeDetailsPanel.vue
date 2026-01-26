@@ -12,7 +12,10 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import { useGraph } from '@/composables/useGraph'
 import { useFilters } from '@/composables/useFilters'
 import { useSharedNodes } from '@/composables/useSharedNodes'
+import { useOutputPoints } from '@/composables/useOutputPoints'
+import { useNodeSelection } from '@/composables/useNodeSelection'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
+import OutputPointList from './OutputPointList.vue'
 import type { NodeData } from '@/types'
 
 interface Props {
@@ -22,8 +25,10 @@ interface Props {
 const props = defineProps<Props>()
 
 const { graph } = useGraph()
-const { setFilter } = useFilters()
+const { activeUseCaseFilter, setFilter } = useFilters()
 const { isSharedNode } = useSharedNodes()
+const { getDownstreamOutputPoints } = useOutputPoints()
+const { selectNode } = useNodeSelection()
 
 // Copy state management
 const copied = ref(false)
@@ -100,9 +105,21 @@ const nodeIsShared = computed(() => {
   return isSharedNode(props.selectedNode.id)
 })
 
+// Downstream output points (only when node is NOT itself an output point and filter is active)
+const downstreamOutputPoints = computed<NodeData[]>(() => {
+  if (!props.selectedNode || !activeUseCaseFilter.value) return []
+  if (props.selectedNode.outputPoint) return []
+  return getDownstreamOutputPoints(props.selectedNode.id, activeUseCaseFilter.value)
+})
+
 // Handle click on use case badge - filter graph to that use case
 function onUseCaseClick(useCaseId: string): void {
   setFilter(useCaseId)
+}
+
+// Handle click on downstream output point - select and center in graph
+function onOutputPointClick(nodeId: string): void {
+  selectNode(nodeId, true)
 }
 
 // Copy source location to clipboard
@@ -230,6 +247,15 @@ onUnmounted(() => {
             <span class="tag-name">{{ uc.name }}</span>
           </li>
         </ul>
+      </section>
+
+      <!-- Downstream output points (only when UC filter active and node is NOT an output point) -->
+      <section v-if="downstreamOutputPoints.length > 0" class="detail-section">
+        <h3 class="section-title">Output Points ({{ downstreamOutputPoints.length }})</h3>
+        <OutputPointList
+          :output-points="downstreamOutputPoints"
+          @select="onOutputPointClick"
+        />
       </section>
     </div>
   </aside>
@@ -480,4 +506,5 @@ onUnmounted(() => {
   outline: 2px solid var(--color-info);
   outline-offset: 1px;
 }
+
 </style>

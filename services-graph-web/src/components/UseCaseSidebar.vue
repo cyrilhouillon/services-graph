@@ -13,10 +13,12 @@ import { useFilters, UNASSIGNED_FILTER_ID } from '@/composables/useFilters'
 import { useCoupling } from '@/composables/useCoupling'
 import { useEntryPoints } from '@/composables/useEntryPoints'
 import { useNodeSelection } from '@/composables/useNodeSelection'
+import { useOutputPoints } from '@/composables/useOutputPoints'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import type { UseCaseData } from '@/types'
 import CouplingIndicator from './CouplingIndicator.vue'
 import EntryPointList from './EntryPointList.vue'
+import OutputPointList from './OutputPointList.vue'
 import SharedNodesList from './SharedNodesList.vue'
 
 const { graph, loading, error } = useGraph()
@@ -24,6 +26,7 @@ const { activeUseCaseFilter, toggleFilter } = useFilters()
 const { getCouplingForUseCase } = useCoupling()
 const { nonAnnotatedEntryPoints, nonAnnotatedCount, allAnnotated, hasEntryPoints } = useEntryPoints()
 const { selectNode } = useNodeSelection()
+const { outputPointsForActiveUseCase, outputPointCount } = useOutputPoints()
 
 // Sorted use cases (alphabetically by name)
 const sortedUseCases = computed<UseCaseData[]>(() => {
@@ -83,6 +86,13 @@ function handleUnassignedClick(): void {
  * Handle click on an entry point - select and center it in the graph
  */
 function handleEntryPointSelect(nodeId: string): void {
+  selectNode(nodeId, true)
+}
+
+/**
+ * Handle click on an output point - select and center it in the graph
+ */
+function handleOutputPointSelect(nodeId: string): void {
   selectNode(nodeId, true)
 }
 </script>
@@ -169,6 +179,26 @@ function handleEntryPointSelect(nodeId: string): void {
 
     <!-- Shared Nodes Section -->
     <SharedNodesList v-if="!loading && !error && graph" />
+
+    <!-- Output Points Section (only when a use case filter is active) -->
+    <section
+      v-if="activeUseCaseFilter && activeUseCaseFilter !== UNASSIGNED_FILTER_ID && !loading && !error && graph"
+      class="output-points-section"
+      aria-label="Output points for selected use case"
+    >
+      <h3 class="section-header">
+        <span>Output Points</span>
+        <span class="section-count">({{ outputPointCount }})</span>
+      </h3>
+
+      <OutputPointList
+        v-if="outputPointCount > 0"
+        :output-points="outputPointsForActiveUseCase"
+        @select="handleOutputPointSelect"
+      />
+
+      <p v-else class="output-points-empty">No output points</p>
+    </section>
 
     <!-- Entry Points Todo Section -->
     <section v-if="hasEntryPoints && !loading && !error && graph" class="entry-points-section">
@@ -339,6 +369,19 @@ function handleEntryPointSelect(nodeId: string): void {
   color: var(--color-text-muted);
   font-size: 12px;
   margin-top: var(--space-2);
+}
+
+/* Output Points Section */
+.output-points-section {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-3);
+}
+
+.output-points-empty {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 /* Entry Points Section */
