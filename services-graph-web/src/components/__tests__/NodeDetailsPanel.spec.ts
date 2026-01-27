@@ -11,6 +11,7 @@ import { _resetFilterState, useFilters } from '@/composables/useFilters'
 import { _resetOutputPointsState } from '@/composables/useOutputPoints'
 import { _resetSharedNodesState } from '@/composables/useSharedNodes'
 import { _resetNodeSelectionState, useNodeSelection } from '@/composables/useNodeSelection'
+import { _resetUseCasesForOutputPointState } from '@/composables/useUseCasesForOutputPoint'
 import type { NodeData } from '@/types'
 
 // Mock graph response for use case colors
@@ -110,6 +111,7 @@ describe('NodeDetailsPanel', () => {
     _resetOutputPointsState()
     _resetSharedNodesState()
     _resetNodeSelectionState()
+    _resetUseCasesForOutputPointState()
 
     // Mock fetch for useGraph
     global.fetch = vi.fn().mockResolvedValue({
@@ -631,6 +633,162 @@ describe('NodeDetailsPanel', () => {
       // Verify node selection was triggered
       const { pendingSelection } = useNodeSelection()
       expect(pendingSelection.value).not.toBeNull()
+    })
+  })
+
+  // Story 4.6: Use cases reaching output point
+  describe('Use cases reaching output point', () => {
+    // Graph with output points belonging to multiple use cases
+    const mockGraphWithOutputPointUCs = {
+      elements: {
+        nodes: [
+          { data: { id: 'entry1', label: 'Controller.create()', className: 'com.example.Controller', methodName: 'create', type: 'ENTRY_POINT', useCases: ['uc1'], entryPoint: true } },
+          { data: { id: 'db', label: 'JdbcTemplate.query()', className: 'org.jdbc.JdbcTemplate', methodName: 'query', type: 'OUTPUT_POINT', useCases: ['uc1', 'uc2'], outputPoint: true, outputPointType: 'EXTERNAL_CALL' } },
+          { data: { id: 'entry2', label: 'PaymentCtrl.pay()', className: 'com.example.PaymentCtrl', methodName: 'pay', type: 'ENTRY_POINT', useCases: ['uc2'], entryPoint: true } },
+          { data: { id: 'orphanOp', label: 'ExternalApi.call()', className: 'com.ext.ExternalApi', methodName: 'call', type: 'OUTPUT_POINT', outputPoint: true, outputPointType: 'EXTERNAL_CALL' } }
+        ],
+        edges: [
+          { data: { id: 'e1', source: 'entry1', target: 'db' } },
+          { data: { id: 'e2', source: 'entry2', target: 'db' } }
+        ]
+      },
+      useCases: [
+        { id: 'uc1', name: 'OrderCreation', entryPointId: 'entry1', nodeIds: ['entry1', 'db'] },
+        { id: 'uc2', name: 'PaymentProcessing', entryPointId: 'entry2', nodeIds: ['entry2', 'db'] }
+      ],
+      metadata: {}
+    }
+
+    const mockOutputPointInTwoUCs: NodeData = {
+      id: 'db',
+      label: 'JdbcTemplate.query()',
+      className: 'org.jdbc.JdbcTemplate',
+      methodName: 'query',
+      type: 'OUTPUT_POINT',
+      useCases: ['uc1', 'uc2'],
+      outputPoint: true,
+      outputPointType: 'EXTERNAL_CALL'
+    }
+
+    const mockOutputPointNoUCs: NodeData = {
+      id: 'orphanOp',
+      label: 'ExternalApi.call()',
+      className: 'com.ext.ExternalApi',
+      methodName: 'call',
+      type: 'OUTPUT_POINT',
+      outputPoint: true,
+      outputPointType: 'EXTERNAL_CALL'
+    }
+
+    const mockNonOutputNodeForUCTest: NodeData = {
+      id: 'entry1',
+      label: 'Controller.create()',
+      className: 'com.example.Controller',
+      methodName: 'create',
+      type: 'ENTRY_POINT',
+      useCases: ['uc1'],
+      entryPoint: true
+    }
+
+    it('should_not_show_use_cases_reaching_section_when_node_is_not_output_point', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithOutputPointUCs)
+      })
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockNonOutputNodeForUCTest }
+      })
+      await flushPromises()
+
+      const sectionTitles = wrapper.findAll('.section-title')
+      const reachingSection = sectionTitles.find(s => s.text().includes('Use Cases Reaching'))
+      expect(reachingSection).toBeUndefined()
+    })
+
+    it('should_show_use_cases_reaching_section_with_count_when_output_point_selected', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithOutputPointUCs)
+      })
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockOutputPointInTwoUCs }
+      })
+      await flushPromises()
+
+      const sectionTitles = wrapper.findAll('.section-title')
+      const reachingSection = sectionTitles.find(s => s.text().includes('Use Cases Reaching'))
+      expect(reachingSection).toBeTruthy()
+      expect(reachingSection!.text()).toContain('2')
+    })
+
+    it('should_list_use_cases_with_name_and_color_badge', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithOutputPointUCs)
+      })
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockOutputPointInTwoUCs }
+      })
+      await flushPromises()
+
+      // Only "Use Cases Reaching" section shows for output points (generic "Use Cases" is hidden)
+      const allTags = wrapper.findAll('.use-case-tag')
+      expect(allTags.length).toBe(2)
+
+      // Check that use case names are present
+      const text = wrapper.text()
+      expect(text).toContain('OrderCreation')
+      expect(text).toContain('PaymentProcessing')
+    })
+
+    it('should_call_setFilter_when_use_case_badge_clicked_in_reaching_section', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithOutputPointUCs)
+      })
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockOutputPointInTwoUCs }
+      })
+      await flushPromises()
+
+      // Only "Use Cases Reaching" section shows for output points — exactly 2 tags
+      const clickableTags = wrapper.findAll('.use-case-tag.clickable')
+      expect(clickableTags.length).toBe(2)
+
+      // Click the first one
+      await clickableTags[0].trigger('click')
+
+      // Verify filter was set
+      const { activeUseCaseFilter } = useFilters()
+      expect(activeUseCaseFilter.value).not.toBeNull()
+    })
+
+    it('should_show_empty_state_when_output_point_has_no_use_cases', async () => {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(mockGraphWithOutputPointUCs)
+      })
+
+      const wrapper = mount(NodeDetailsPanel, {
+        props: { selectedNode: mockOutputPointNoUCs }
+      })
+      await flushPromises()
+
+      const sectionTitles = wrapper.findAll('.section-title')
+      const reachingSection = sectionTitles.find(s => s.text().includes('Use Cases Reaching'))
+      expect(reachingSection).toBeTruthy()
+      expect(reachingSection!.text()).toContain('0')
+
+      expect(wrapper.text()).toContain('No use cases')
     })
   })
 })

@@ -8,12 +8,13 @@
  * node type, lines of code, and associated use cases.
  */
 
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, toRef } from 'vue'
 import { useGraph } from '@/composables/useGraph'
 import { useFilters } from '@/composables/useFilters'
 import { useSharedNodes } from '@/composables/useSharedNodes'
 import { useOutputPoints } from '@/composables/useOutputPoints'
 import { useNodeSelection } from '@/composables/useNodeSelection'
+import { useUseCasesForOutputPoint } from '@/composables/useUseCasesForOutputPoint'
 import { useCaseColors, UNASSIGNED_COLOR } from '@/constants/colors'
 import OutputPointList from './OutputPointList.vue'
 import type { NodeData } from '@/types'
@@ -29,6 +30,10 @@ const { activeUseCaseFilter, setFilter } = useFilters()
 const { isSharedNode } = useSharedNodes()
 const { getDownstreamOutputPoints } = useOutputPoints()
 const { selectNode } = useNodeSelection()
+
+// Use cases reaching the selected output point
+const selectedNodeRef = toRef(props, 'selectedNode')
+const { useCasesForOutputPoint, useCaseCountForOutputPoint } = useUseCasesForOutputPoint(selectedNodeRef)
 
 // Copy state management
 const copied = ref(false)
@@ -224,8 +229,8 @@ onUnmounted(() => {
         <span class="loc-value">{{ selectedNode.loc }}</span>
       </section>
 
-      <!-- Associated use cases -->
-      <section v-if="nodeUseCases.length > 0" class="detail-section">
+      <!-- Associated use cases (hidden for output points — they show the "Reaching" section instead) -->
+      <section v-if="nodeUseCases.length > 0 && !selectedNode.outputPoint" class="detail-section">
         <h3 class="section-title">Use Cases</h3>
         <p v-if="nodeIsShared" class="shared-label">
           Shared across {{ nodeUseCases.length }} use cases
@@ -247,6 +252,32 @@ onUnmounted(() => {
             <span class="tag-name">{{ uc.name }}</span>
           </li>
         </ul>
+      </section>
+
+      <!-- Use cases reaching this output point (only when selected node IS an output point) -->
+      <section v-if="selectedNode.outputPoint && useCasesForOutputPoint.length > 0" class="detail-section">
+        <h3 class="section-title">Use Cases Reaching This Output Point ({{ useCaseCountForOutputPoint }})</h3>
+        <ul class="use-case-tags">
+          <li
+            v-for="uc in useCasesForOutputPoint"
+            :key="uc.id"
+            class="use-case-tag clickable"
+            role="button"
+            tabindex="0"
+            @click="onUseCaseClick(uc.id)"
+            @keydown.enter="onUseCaseClick(uc.id)"
+            @keydown.space.prevent="onUseCaseClick(uc.id)"
+            :aria-label="`Filter by ${uc.name}`"
+            :title="`Filter graph by ${uc.name}`"
+          >
+            <span class="tag-color" :style="{ backgroundColor: uc.color }"></span>
+            <span class="tag-name">{{ uc.name }}</span>
+          </li>
+        </ul>
+      </section>
+      <section v-else-if="selectedNode.outputPoint" class="detail-section">
+        <h3 class="section-title">Use Cases Reaching This Output Point (0)</h3>
+        <p class="empty-state-text">No use cases</p>
       </section>
 
       <!-- Downstream output points (only when UC filter active and node is NOT an output point) -->
@@ -505,6 +536,13 @@ onUnmounted(() => {
 .use-case-tag.clickable:focus-visible {
   outline: 2px solid var(--color-info);
   outline-offset: 1px;
+}
+
+/* Empty state for sections */
+.empty-state-text {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
 }
 
 </style>
