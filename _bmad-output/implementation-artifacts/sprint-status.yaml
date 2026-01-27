@@ -90,7 +90,7 @@ development_status:
   4-4-configure-output-point-detection: done
   4-5-display-output-points-per-use-case: done
   4-6-show-use-cases-per-output-point: done
-  4-7-configure-analysis-scope-packages-to-analyze: backlog
+  4-7-configure-analysis-scope-packages-to-analyze: done
   epic-4-retrospective: optional
 
   # ============================================================

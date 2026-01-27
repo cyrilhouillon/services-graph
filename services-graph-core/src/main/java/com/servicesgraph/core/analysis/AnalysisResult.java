@@ -45,6 +45,8 @@ public class AnalysisResult {
     private final int classCount;
     private final List<String> warnings;
 
+    private final int skippedByScopeCount;
+
     /**
      * Creates a new AnalysisResult.
      *
@@ -53,11 +55,24 @@ public class AnalysisResult {
      * @param warnings   list of warning messages for issues encountered
      */
     public AnalysisResult(Graph graph, int classCount, List<String> warnings) {
+        this(graph, classCount, warnings, 0);
+    }
+
+    /**
+     * Creates a new AnalysisResult with scope filtering info.
+     *
+     * @param graph               the constructed call graph
+     * @param classCount          the number of classes analyzed
+     * @param warnings            list of warning messages for issues encountered
+     * @param skippedByScopeCount the number of classes skipped by scope filter
+     */
+    public AnalysisResult(Graph graph, int classCount, List<String> warnings, int skippedByScopeCount) {
         this.graph = Objects.requireNonNull(graph, "graph must not be null");
         this.classCount = classCount;
         this.warnings = Collections.unmodifiableList(new ArrayList<>(
                 warnings != null ? warnings : Collections.emptyList()
         ));
+        this.skippedByScopeCount = skippedByScopeCount;
     }
 
     /**
@@ -129,6 +144,15 @@ public class AnalysisResult {
      */
     public int getOutputPointCount() {
         return graph.getMetadata().getOutputPointCount();
+    }
+
+    /**
+     * Returns the number of classes skipped by scope filter configuration.
+     *
+     * @return the skipped-by-scope count
+     */
+    public int getSkippedByScopeCount() {
+        return skippedByScopeCount;
     }
 
     /**
@@ -208,6 +232,11 @@ public class AnalysisResult {
             sb.append(")");
         }
 
+        if (skippedByScopeCount > 0) {
+            sb.append(", scope: ").append(classCount).append(" analyzed, ")
+              .append(skippedByScopeCount).append(" skipped");
+        }
+
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");
         }
@@ -226,6 +255,7 @@ public class AnalysisResult {
 
         private Graph graph = new Graph();
         private int classCount = 0;
+        private int skippedByScopeCount = 0;
         private final List<String> warnings = new ArrayList<>();
 
         /**
@@ -261,6 +291,16 @@ public class AnalysisResult {
         }
 
         /**
+         * Increments the skipped-by-scope count by one.
+         *
+         * @return this builder
+         */
+        public Builder incrementSkippedByScopeCount() {
+            this.skippedByScopeCount++;
+            return this;
+        }
+
+        /**
          * Adds a warning message.
          *
          * @param warning the warning message
@@ -278,7 +318,8 @@ public class AnalysisResult {
          */
         public AnalysisResult build() {
             graph.updateMetadataCounts();
-            return new AnalysisResult(graph, classCount, warnings);
+            graph.getMetadata().setSkippedByScopeCount(skippedByScopeCount);
+            return new AnalysisResult(graph, classCount, warnings, skippedByScopeCount);
         }
     }
 

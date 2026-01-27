@@ -1,6 +1,7 @@
 package com.servicesgraph.core.config;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -208,5 +209,112 @@ class ConfigLoaderTest {
         assertThat(config.getEntryPoints().getForceInclude()).containsExactly("*Controller.*");
         assertThat(config.getOutputPoints().getExclude()).containsExactly("org.slf4j.**");
         assertThat(config.getOutputPoints().getForceInclude()).containsExactly("com.rabbitmq.**");
+    }
+
+    // --- Analysis Scope Config Tests ---
+
+    @Nested
+    @DisplayName("Analysis scope configuration")
+    class AnalysisScopeConfiguration {
+
+        @Test
+        @DisplayName("should deserialize analysis.include and analysis.exclude")
+        void should_deserialize_analysis_scope_when_config_has_analysis_section(@TempDir Path tempDir) throws IOException {
+            Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+            Files.writeString(configFile, """
+                    analysis:
+                      include:
+                        - "com.example.**"
+                        - "com.mycompany.**"
+                      exclude:
+                        - "com.example.generated.**"
+                    """);
+
+            AnalysisConfig config = loader.loadConfig(tempDir);
+
+            assertThat(config.getAnalysis().getInclude())
+                    .containsExactly("com.example.**", "com.mycompany.**");
+            assertThat(config.getAnalysis().getExclude())
+                    .containsExactly("com.example.generated.**");
+            assertThat(config.getAnalysis().hasPatterns()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should deserialize analysis.include only")
+        void should_deserialize_include_only_when_no_exclude(@TempDir Path tempDir) throws IOException {
+            Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+            Files.writeString(configFile, """
+                    analysis:
+                      include:
+                        - "com.example.**"
+                    """);
+
+            AnalysisConfig config = loader.loadConfig(tempDir);
+
+            assertThat(config.getAnalysis().getInclude()).containsExactly("com.example.**");
+            assertThat(config.getAnalysis().getExclude()).isEmpty();
+            assertThat(config.getAnalysis().hasPatterns()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should deserialize analysis.exclude only")
+        void should_deserialize_exclude_only_when_no_include(@TempDir Path tempDir) throws IOException {
+            Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+            Files.writeString(configFile, """
+                    analysis:
+                      exclude:
+                        - "com.example.generated.**"
+                    """);
+
+            AnalysisConfig config = loader.loadConfig(tempDir);
+
+            assertThat(config.getAnalysis().getInclude()).isEmpty();
+            assertThat(config.getAnalysis().getExclude()).containsExactly("com.example.generated.**");
+            assertThat(config.getAnalysis().hasPatterns()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should return empty AnalysisScopeConfig when no analysis section")
+        void should_return_empty_scope_when_no_analysis_section(@TempDir Path tempDir) throws IOException {
+            Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+            Files.writeString(configFile, """
+                    entryPoints:
+                      exclude:
+                        - "*Test"
+                    """);
+
+            AnalysisConfig config = loader.loadConfig(tempDir);
+
+            assertThat(config.getAnalysis()).isNotNull();
+            assertThat(config.getAnalysis().hasPatterns()).isFalse();
+            assertThat(config.getAnalysis().getInclude()).isEmpty();
+            assertThat(config.getAnalysis().getExclude()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should load analysis scope alongside entry and output points")
+        void should_load_analysis_scope_alongside_entry_and_output_points(@TempDir Path tempDir) throws IOException {
+            Path configFile = tempDir.resolve(ConfigLoader.CONFIG_FILE_NAME);
+            Files.writeString(configFile, """
+                    entryPoints:
+                      exclude:
+                        - "*Test"
+                    outputPoints:
+                      exclude:
+                        - "org.slf4j.**"
+                    analysis:
+                      include:
+                        - "com.example.**"
+                      exclude:
+                        - "com.example.generated.**"
+                    """);
+
+            AnalysisConfig config = loader.loadConfig(tempDir);
+
+            assertThat(config.getEntryPoints().getExclude()).containsExactly("*Test");
+            assertThat(config.getOutputPoints().getExclude()).containsExactly("org.slf4j.**");
+            assertThat(config.getAnalysis().getInclude()).containsExactly("com.example.**");
+            assertThat(config.getAnalysis().getExclude()).containsExactly("com.example.generated.**");
+        }
     }
 }

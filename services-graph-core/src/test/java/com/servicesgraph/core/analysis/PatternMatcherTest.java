@@ -144,4 +144,72 @@ class PatternMatcherTest {
             assertThat(PatternMatcher.matchesAnyPattern(node, List.of())).isFalse();
         }
     }
+
+    @Nested
+    @DisplayName("matchesAny for string values")
+    class MatchesAnyString {
+
+        @Test
+        @DisplayName("should match class name against single pattern")
+        void should_match_when_class_name_matches_pattern() {
+            List<Pattern> patterns = PatternMatcher.compileGlobPatterns(
+                    List.of("com.example.**"));
+
+            assertThat(PatternMatcher.matchesAny("com.example.OrderService", patterns)).isTrue();
+        }
+
+        @Test
+        @DisplayName("should not match when no pattern matches")
+        void should_not_match_when_no_pattern_matches() {
+            List<Pattern> patterns = PatternMatcher.compileGlobPatterns(
+                    List.of("com.example.**"));
+
+            assertThat(PatternMatcher.matchesAny("org.other.Service", patterns)).isFalse();
+        }
+
+        @Test
+        @DisplayName("should match with cross-package glob (**)")
+        void should_match_cross_package_glob() {
+            List<Pattern> patterns = PatternMatcher.compileGlobPatterns(
+                    List.of("com.example.**"));
+
+            assertThat(PatternMatcher.matchesAny("com.example.sub.deep.Service", patterns)).isTrue();
+        }
+
+        @Test
+        @DisplayName("should match with single-segment glob (*)")
+        void should_match_single_segment_glob() {
+            List<Pattern> patterns = PatternMatcher.compileGlobPatterns(
+                    List.of("com.example.*"));
+
+            assertThat(PatternMatcher.matchesAny("com.example.Service", patterns)).isTrue();
+            assertThat(PatternMatcher.matchesAny("com.example.sub.Service", patterns)).isFalse();
+        }
+
+        @Test
+        @DisplayName("should return false for null value")
+        void should_return_false_for_null_value() {
+            List<Pattern> patterns = PatternMatcher.compileGlobPatterns(
+                    List.of("com.example.**"));
+
+            assertThat(PatternMatcher.matchesAny(null, patterns)).isFalse();
+        }
+
+        @Test
+        @DisplayName("should return false for empty pattern list")
+        void should_return_false_for_empty_patterns() {
+            assertThat(PatternMatcher.matchesAny("com.example.Service", List.of())).isFalse();
+        }
+
+        @Test
+        @DisplayName("should match multiple patterns (any match returns true)")
+        void should_match_any_of_multiple_patterns() {
+            List<Pattern> patterns = PatternMatcher.compileGlobPatterns(
+                    List.of("com.example.**", "org.other.**"));
+
+            assertThat(PatternMatcher.matchesAny("org.other.Service", patterns)).isTrue();
+            assertThat(PatternMatcher.matchesAny("com.example.Foo", patterns)).isTrue();
+            assertThat(PatternMatcher.matchesAny("net.unrelated.Bar", patterns)).isFalse();
+        }
+    }
 }

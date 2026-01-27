@@ -14,10 +14,12 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -62,6 +64,8 @@ public class BytecodeAnalyzer {
     private final ClassAnalyzer classAnalyzer;
     private AnalysisConfig analysisConfig;
     private final Set<String> analyzedClassNames = new HashSet<>();
+    private List<Pattern> scopeIncludePatterns = List.of();
+    private List<Pattern> scopeExcludePatterns = List.of();
 
     /**
      * Creates a new BytecodeAnalyzer with default settings.
@@ -77,6 +81,53 @@ public class BytecodeAnalyzer {
      */
     public void setAnalysisConfig(AnalysisConfig analysisConfig) {
         this.analysisConfig = analysisConfig;
+        compileScopePatterns();
+    }
+
+    /**
+     * Pre-compiles scope include/exclude patterns for performance.
+     */
+    private void compileScopePatterns() {
+        if (analysisConfig != null && analysisConfig.getAnalysis().hasPatterns()) {
+            scopeIncludePatterns = PatternMatcher.compileGlobPatterns(
+                    analysisConfig.getAnalysis().getInclude());
+            scopeExcludePatterns = PatternMatcher.compileGlobPatterns(
+                    analysisConfig.getAnalysis().getExclude());
+        } else {
+            scopeIncludePatterns = List.of();
+            scopeExcludePatterns = List.of();
+        }
+    }
+
+    /**
+     * Checks if a class should be excluded based on analysis scope configuration.
+     *
+     * <p>Filtering logic:</p>
+     * <ul>
+     *   <li>If no scope patterns are configured, the class is included (returns false).</li>
+     *   <li>If include patterns exist, the class must match at least one.</li>
+     *   <li>If exclude patterns exist and the class matches any, it is excluded (exclude wins).</li>
+     * </ul>
+     *
+     * @param className the fully-qualified class name
+     * @return true if the class should be excluded from analysis
+     */
+    private boolean isExcludedByScope(String className) {
+        if (className == null) {
+            return false;
+        }
+        if (scopeIncludePatterns.isEmpty() && scopeExcludePatterns.isEmpty()) {
+            return false;
+        }
+        if (!scopeIncludePatterns.isEmpty()) {
+            if (!PatternMatcher.matchesAny(className, scopeIncludePatterns)) {
+                return true;
+            }
+        }
+        if (!scopeExcludePatterns.isEmpty()) {
+            return PatternMatcher.matchesAny(className, scopeExcludePatterns);
+        }
+        return false;
     }
 
     /**
@@ -215,6 +266,13 @@ public class BytecodeAnalyzer {
     private void processClassBytecode(byte[] bytecode, Graph graph,
                                        AnalysisResult.Builder resultBuilder) {
         ClassAnalyzer.Result classResult = classAnalyzer.analyze(bytecode);
+
+        // Scope filtering: skip classes excluded by analysis scope config
+        if (isExcludedByScope(classResult.getClassName())) {
+            log.debug("Skipping class by scope filter: {}", classResult.getClassName());
+            resultBuilder.incrementSkippedByScopeCount();
+            return;
+        }
 
         // Track analyzed class name for output point detection
         analyzedClassNames.add(classResult.getClassName());

@@ -121,5 +121,38 @@ class AnalysisResultTest {
             assertThat(summary).contains("10 entry points (2 excluded)");
             assertThat(summary).contains("8 output points (3 excluded)");
         }
+
+        @Test
+        @DisplayName("should include scope info when classes were skipped")
+        void should_include_scope_info_when_classes_skipped() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+            graph.getMetadata().setSkippedByScopeCount(5);
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null, 5);
+
+            assertThat(result.getSummary()).contains("scope: 1 analyzed, 5 skipped");
+            assertThat(result.getSkippedByScopeCount()).isEqualTo(5);
+        }
+
+        @Test
+        @DisplayName("should not include scope info when no classes were skipped")
+        void should_not_include_scope_info_when_no_classes_skipped() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            assertThat(result.getSummary()).doesNotContain("scope:");
+            assertThat(result.getSkippedByScopeCount()).isZero();
+        }
     }
 }

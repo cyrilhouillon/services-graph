@@ -80,6 +80,28 @@ public final class PatternMatcher {
     }
 
     /**
+     * Checks if a string value matches any of the compiled patterns.
+     *
+     * <p>This method operates on raw strings (e.g., fully-qualified class names)
+     * and is suitable for scope filtering before nodes are created.</p>
+     *
+     * @param value    the string to check (e.g., a class name)
+     * @param patterns the compiled patterns to match against
+     * @return true if any pattern matches the value
+     */
+    public static boolean matchesAny(String value, List<Pattern> patterns) {
+        if (patterns.isEmpty() || value == null) {
+            return false;
+        }
+        for (Pattern pattern : patterns) {
+            if (pattern.matcher(value).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Checks if a node's ID or label matches any of the compiled patterns.
      *
      * @param node     the node to check

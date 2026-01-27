@@ -26,19 +26,21 @@ import java.util.Objects;
  *   "forceIncludedEntryPointCount": 1,
  *   "outputPointCount": 12,
  *   "excludedOutputPointCount": 3,
- *   "forceIncludedOutputPointCount": 0
+ *   "forceIncludedOutputPointCount": 0,
+ *   "skippedByScopeCount": 15
  * }
  * }</pre>
  *
  * <p>Fields {@code excludedEntryPointCount}, {@code forceIncludedEntryPointCount},
- * {@code excludedOutputPointCount}, and {@code forceIncludedOutputPointCount}
- * are only included when non-zero (configured detection rules).</p>
+ * {@code excludedOutputPointCount}, {@code forceIncludedOutputPointCount},
+ * and {@code skippedByScopeCount}
+ * are only included when non-zero (configured detection/scope rules).</p>
  *
  * @see Graph
  */
 @JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount", "entryPointCount",
         "excludedEntryPointCount", "forceIncludedEntryPointCount", "outputPointCount",
-        "excludedOutputPointCount", "forceIncludedOutputPointCount"})
+        "excludedOutputPointCount", "forceIncludedOutputPointCount", "skippedByScopeCount"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class GraphMetadata {
 
@@ -53,6 +55,7 @@ public class GraphMetadata {
     private int outputPointCount;
     private int excludedOutputPointCount;
     private int forceIncludedOutputPointCount;
+    private int skippedByScopeCount;
 
     /**
      * Creates a new GraphMetadata with default values.
@@ -229,6 +232,20 @@ public class GraphMetadata {
         this.forceIncludedOutputPointCount = forceIncludedOutputPointCount;
     }
 
+    /**
+     * Returns the number of classes skipped by analysis scope filter.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("skippedByScopeCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getSkippedByScopeCount() {
+        return skippedByScopeCount;
+    }
+
+    public void setSkippedByScopeCount(int skippedByScopeCount) {
+        this.skippedByScopeCount = skippedByScopeCount;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -243,6 +260,7 @@ public class GraphMetadata {
                 outputPointCount == that.outputPointCount &&
                 excludedOutputPointCount == that.excludedOutputPointCount &&
                 forceIncludedOutputPointCount == that.forceIncludedOutputPointCount &&
+                skippedByScopeCount == that.skippedByScopeCount &&
                 Objects.equals(projectName, that.projectName) &&
                 Objects.equals(analyzedAt, that.analyzedAt);
     }
@@ -251,7 +269,8 @@ public class GraphMetadata {
     public int hashCode() {
         return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount,
                 entryPointCount, excludedEntryPointCount, forceIncludedEntryPointCount,
-                outputPointCount, excludedOutputPointCount, forceIncludedOutputPointCount);
+                outputPointCount, excludedOutputPointCount, forceIncludedOutputPointCount,
+                skippedByScopeCount);
     }
 
     @Override
@@ -268,6 +287,7 @@ public class GraphMetadata {
                 ", outputPointCount=" + outputPointCount +
                 ", excludedOutputPointCount=" + excludedOutputPointCount +
                 ", forceIncludedOutputPointCount=" + forceIncludedOutputPointCount +
+                ", skippedByScopeCount=" + skippedByScopeCount +
                 '}';
     }
 }

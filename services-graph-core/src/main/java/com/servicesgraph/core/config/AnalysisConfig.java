@@ -26,6 +26,12 @@ import java.util.List;
  *     - "org.slf4j.**"
  *   forceInclude:
  *     - "org.springframework.jdbc.**"
+ *
+ * analysis:
+ *   include:
+ *     - "com.example.**"
+ *   exclude:
+ *     - "com.example.generated.**"
  * }</pre>
  *
  * <p>This class is not thread-safe. Instances should not be shared across threads
@@ -34,12 +40,14 @@ import java.util.List;
  * @see ConfigLoader
  * @see EntryPointConfig
  * @see OutputPointConfig
+ * @see AnalysisScopeConfig
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AnalysisConfig {
 
     private EntryPointConfig entryPoints = new EntryPointConfig();
     private OutputPointConfig outputPoints = new OutputPointConfig();
+    private AnalysisScopeConfig analysis = new AnalysisScopeConfig();
 
     public EntryPointConfig getEntryPoints() {
         return entryPoints;
@@ -55,6 +63,14 @@ public class AnalysisConfig {
 
     public void setOutputPoints(OutputPointConfig outputPoints) {
         this.outputPoints = outputPoints;
+    }
+
+    public AnalysisScopeConfig getAnalysis() {
+        return analysis;
+    }
+
+    public void setAnalysis(AnalysisScopeConfig analysis) {
+        this.analysis = analysis != null ? analysis : new AnalysisScopeConfig();
     }
 
     /**
@@ -141,6 +157,49 @@ public class AnalysisConfig {
          */
         public boolean hasPatterns() {
             return !exclude.isEmpty() || !forceInclude.isEmpty();
+        }
+    }
+
+    /**
+     * Analysis scope configuration for filtering which classes are analyzed.
+     *
+     * <p>Supports glob-style patterns applied to fully-qualified class names:</p>
+     * <ul>
+     *   <li>{@code *} matches any characters within a single segment (no dots)</li>
+     *   <li>{@code **} matches any characters including dots (cross-package)</li>
+     * </ul>
+     *
+     * <p>If {@code include} patterns are specified, only classes matching at least one
+     * pattern are analyzed. If {@code exclude} patterns are specified, matching classes
+     * are skipped even if they match an include pattern (exclude wins).</p>
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class AnalysisScopeConfig {
+
+        private List<String> include = new ArrayList<>();
+        private List<String> exclude = new ArrayList<>();
+
+        public List<String> getInclude() {
+            return include;
+        }
+
+        public void setInclude(List<String> include) {
+            this.include = include != null ? include : new ArrayList<>();
+        }
+
+        public List<String> getExclude() {
+            return exclude;
+        }
+
+        public void setExclude(List<String> exclude) {
+            this.exclude = exclude != null ? exclude : new ArrayList<>();
+        }
+
+        /**
+         * Returns true if any include or exclude patterns are configured.
+         */
+        public boolean hasPatterns() {
+            return !include.isEmpty() || !exclude.isEmpty();
         }
     }
 }

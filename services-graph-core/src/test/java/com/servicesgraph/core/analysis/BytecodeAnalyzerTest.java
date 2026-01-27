@@ -1,5 +1,6 @@
 package com.servicesgraph.core.analysis;
 
+import com.servicesgraph.core.config.AnalysisConfig;
 import com.servicesgraph.core.model.Edge;
 import com.servicesgraph.core.model.Graph;
 import com.servicesgraph.core.model.Node;
@@ -305,6 +306,127 @@ class BytecodeAnalyzerTest {
                         .as("Node %s type should be ENTRY_POINT or METHOD", node.getId())
                         .isIn(NodeType.ENTRY_POINT, NodeType.METHOD, NodeType.OUTPUT_POINT);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("Analysis scope filtering")
+    class AnalysisScopeFiltering {
+
+        @Test
+        @DisplayName("should analyze all classes when no scope configured")
+        void should_analyze_all_when_no_scope() throws IOException {
+            // Given - directory with class files and no scope config
+            Path classesDir = createClassFilesDirectoryWithCalls();
+
+            // When
+            AnalysisResult result = bytecodeAnalyzer.analyzeDirectory(classesDir);
+
+            // Then - all classes should be analyzed
+            assertThat(result.getClassCount()).isGreaterThanOrEqualTo(2);
+            assertThat(result.getSkippedByScopeCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("should skip classes not matching include patterns")
+        void should_filter_by_include_patterns() throws IOException {
+            // Given - scope config that includes only a non-matching package
+            AnalysisConfig config = new AnalysisConfig();
+            AnalysisConfig.AnalysisScopeConfig scopeConfig = new AnalysisConfig.AnalysisScopeConfig();
+            scopeConfig.setInclude(java.util.List.of("com.nonexistent.**"));
+            config.setAnalysis(scopeConfig);
+            bytecodeAnalyzer.setAnalysisConfig(config);
+
+            Path classesDir = createClassFilesDirectory();
+
+            // When
+            AnalysisResult result = bytecodeAnalyzer.analyzeDirectory(classesDir);
+
+            // Then - all test classes should be skipped (they don't match com.nonexistent.**)
+            assertThat(result.getClassCount()).isZero();
+            assertThat(result.getSkippedByScopeCount()).isGreaterThan(0);
+        }
+
+        @Test
+        @DisplayName("should skip classes matching exclude patterns")
+        void should_skip_excluded_classes() throws IOException {
+            // Given - the test classes are in com.servicesgraph.core.analysis package
+            AnalysisConfig config = new AnalysisConfig();
+            AnalysisConfig.AnalysisScopeConfig scopeConfig = new AnalysisConfig.AnalysisScopeConfig();
+            scopeConfig.setExclude(java.util.List.of("com.servicesgraph.core.analysis.**"));
+            config.setAnalysis(scopeConfig);
+            bytecodeAnalyzer.setAnalysisConfig(config);
+
+            Path classesDir = createClassFilesDirectory();
+
+            // When
+            AnalysisResult result = bytecodeAnalyzer.analyzeDirectory(classesDir);
+
+            // Then - test target classes should be excluded
+            assertThat(result.getClassCount()).isZero();
+            assertThat(result.getSkippedByScopeCount()).isGreaterThan(0);
+        }
+
+        @Test
+        @DisplayName("should exclude winning over include when both match")
+        void should_exclude_override_include() throws IOException {
+            // Given - include matches but exclude also matches
+            AnalysisConfig config = new AnalysisConfig();
+            AnalysisConfig.AnalysisScopeConfig scopeConfig = new AnalysisConfig.AnalysisScopeConfig();
+            scopeConfig.setInclude(java.util.List.of("com.servicesgraph.**"));
+            scopeConfig.setExclude(java.util.List.of("com.servicesgraph.core.analysis.**"));
+            config.setAnalysis(scopeConfig);
+            bytecodeAnalyzer.setAnalysisConfig(config);
+
+            Path classesDir = createClassFilesDirectory();
+
+            // When
+            AnalysisResult result = bytecodeAnalyzer.analyzeDirectory(classesDir);
+
+            // Then - exclude wins: all classes excluded despite matching include
+            assertThat(result.getClassCount()).isZero();
+            assertThat(result.getSkippedByScopeCount()).isGreaterThan(0);
+        }
+
+        @Test
+        @DisplayName("should report skippedByScopeCount in result and metadata")
+        void should_report_skipped_count() throws IOException {
+            // Given
+            AnalysisConfig config = new AnalysisConfig();
+            AnalysisConfig.AnalysisScopeConfig scopeConfig = new AnalysisConfig.AnalysisScopeConfig();
+            scopeConfig.setInclude(java.util.List.of("com.nonexistent.**"));
+            config.setAnalysis(scopeConfig);
+            bytecodeAnalyzer.setAnalysisConfig(config);
+
+            Path classesDir = createClassFilesDirectory();
+
+            // When
+            AnalysisResult result = bytecodeAnalyzer.analyzeDirectory(classesDir);
+
+            // Then
+            assertThat(result.getSkippedByScopeCount()).isGreaterThan(0);
+            assertThat(result.getGraph().getMetadata().getSkippedByScopeCount())
+                    .isEqualTo(result.getSkippedByScopeCount());
+        }
+
+        @Test
+        @DisplayName("should include matching classes when include pattern matches")
+        void should_include_matching_classes() throws IOException {
+            // Given - include the actual package of test classes
+            AnalysisConfig config = new AnalysisConfig();
+            AnalysisConfig.AnalysisScopeConfig scopeConfig = new AnalysisConfig.AnalysisScopeConfig();
+            scopeConfig.setInclude(java.util.List.of("com.servicesgraph.core.analysis.**"));
+            config.setAnalysis(scopeConfig);
+            bytecodeAnalyzer.setAnalysisConfig(config);
+
+            Path classesDir = createClassFilesDirectory();
+
+            // When
+            AnalysisResult result = bytecodeAnalyzer.analyzeDirectory(classesDir);
+
+            // Then - test target classes should be analyzed (they match the include)
+            assertThat(result.getClassCount()).isGreaterThan(0);
+            assertThat(result.getSkippedByScopeCount()).isZero();
         }
     }
 
