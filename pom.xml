@@ -33,6 +33,7 @@
         <node.version>v20.18.0</node.version>
         <npm.version>10.8.2</npm.version>
         <frontend-maven-plugin.version>1.15.0</frontend-maven-plugin.version>
+        <maven-invoker-plugin.version>3.6.1</maven-invoker-plugin.version>
         <skipFrontend>false</skipFrontend>
     </properties>
 
@@ -178,6 +179,13 @@
                     <groupId>com.github.eirslett</groupId>
                     <artifactId>frontend-maven-plugin</artifactId>
                     <version>${frontend-maven-plugin.version}</version>
+                </plugin>
+
+                <!-- Maven Invoker Plugin for integration testing -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-invoker-plugin</artifactId>
+                    <version>${maven-invoker-plugin.version}</version>
                 </plugin>
             </plugins>
         </pluginManagement>

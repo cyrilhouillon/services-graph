@@ -1,0 +1,23 @@
+import java.io.*;
+import java.nio.file.*;
+
+// Verify lifecycle-binding: plugin runs during 'package' phase
+File outputFile = new File(basedir, "target/services-graph.json");
+if (!outputFile.exists()) {
+    throw new Exception("target/services-graph.json should exist after 'mvn package' with plugin bound to package phase");
+}
+
+String json = new String(Files.readAllBytes(outputFile.toPath()));
+if (!json.contains("\"elements\"")) {
+    throw new Exception("JSON should contain 'elements' key");
+}
+if (!json.contains("\"nodes\"")) {
+    throw new Exception("JSON should contain 'nodes' key");
+}
+
+// Verify build log shows analysis ran during package
+File buildLog = new File(basedir, "build.log");
+String logContent = new String(Files.readAllBytes(buildLog.toPath()));
+if (!logContent.contains("Analysis complete")) {
+    throw new Exception("Build log should contain analysis summary");
+}

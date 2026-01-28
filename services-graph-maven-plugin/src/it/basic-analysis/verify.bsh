@@ -1,0 +1,32 @@
+import java.io.*;
+import java.nio.file.*;
+
+// Verify basic-analysis: default configuration produces services-graph.json in target/
+File outputFile = new File(basedir, "target/services-graph.json");
+if (!outputFile.exists()) {
+    throw new Exception("target/services-graph.json should exist");
+}
+
+String json = new String(Files.readAllBytes(outputFile.toPath()));
+if (!json.contains("\"elements\"")) {
+    throw new Exception("JSON should contain 'elements' key");
+}
+if (!json.contains("\"nodes\"")) {
+    throw new Exception("JSON should contain 'nodes' key");
+}
+if (!json.contains("\"edges\"")) {
+    throw new Exception("JSON should contain 'edges' key");
+}
+if (!json.contains("\"metadata\"")) {
+    throw new Exception("JSON should contain 'metadata' key");
+}
+if (!json.contains("\"projectName\"")) {
+    throw new Exception("JSON should contain 'projectName' in metadata");
+}
+
+// Verify build log contains analysis summary
+File buildLog = new File(basedir, "build.log");
+String logContent = new String(Files.readAllBytes(buildLog.toPath()));
+if (!logContent.contains("Analysis complete")) {
+    throw new Exception("Build log should contain analysis summary");
+}

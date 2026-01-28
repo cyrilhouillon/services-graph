@@ -165,6 +165,23 @@ class AnalyzeMojoTest {
         assertThat(json).contains("\"projectName\" : \"test-project\"");
     }
 
+    @Test
+    @DisplayName("should have skip field as boolean for system property resolution")
+    void should_have_skip_field_as_boolean_for_system_property_resolution() throws Exception {
+        // Given: the skip field in AnalyzeMojo
+        Field skipField = AnalyzeMojo.class.getDeclaredField("skip");
+
+        // Then: field should exist and be boolean type
+        // The @Parameter(property = "services-graph.skip") annotation enables
+        // -Dservices-graph.skip=true resolution; verified via integration test
+        assertThat(skipField.getType()).isEqualTo(boolean.class);
+
+        // And: a new Mojo instance should have skip=false by default
+        AnalyzeMojo freshMojo = new AnalyzeMojo();
+        skipField.setAccessible(true);
+        assertThat(skipField.getBoolean(freshMojo)).isFalse();
+    }
+
     private static void setField(Object target, String fieldName, Object value) throws Exception {
         Field field = target.getClass().getDeclaredField(fieldName);
         field.setAccessible(true);

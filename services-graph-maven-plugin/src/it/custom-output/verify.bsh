@@ -1,0 +1,22 @@
+import java.io.*;
+import java.nio.file.*;
+
+// Verify custom-output: outputDirectory and outputFileName overrides work
+File customFile = new File(basedir, "custom-output/my-graph.json");
+if (!customFile.exists()) {
+    throw new Exception("custom-output/my-graph.json should exist");
+}
+
+String json = new String(Files.readAllBytes(customFile.toPath()));
+if (!json.contains("\"elements\"")) {
+    throw new Exception("JSON should contain 'elements' key");
+}
+if (!json.contains("\"nodes\"")) {
+    throw new Exception("JSON should contain 'nodes' key");
+}
+
+// Verify default location was NOT used
+File defaultFile = new File(basedir, "target/services-graph.json");
+if (defaultFile.exists()) {
+    throw new Exception("Default target/services-graph.json should NOT exist when custom output is configured");
+}

@@ -1,0 +1,15 @@
+import java.io.*;
+import java.nio.file.*;
+
+// Verify skip-execution: no output file produced when -Dservices-graph.skip=true
+File outputFile = new File(basedir, "target/services-graph.json");
+if (outputFile.exists()) {
+    throw new Exception("target/services-graph.json should NOT exist when skip=true");
+}
+
+// Verify build log contains skip message
+File buildLog = new File(basedir, "build.log");
+String logContent = new String(Files.readAllBytes(buildLog.toPath()));
+if (!logContent.contains("Skipping services-graph analysis")) {
+    throw new Exception("Build log should contain skip message");
+}

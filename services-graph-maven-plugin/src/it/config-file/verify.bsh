@@ -1,0 +1,26 @@
+import java.io.*;
+import java.nio.file.*;
+
+// Verify config-file: analysis completes with explicit configFile parameter
+File outputFile = new File(basedir, "target/services-graph.json");
+if (!outputFile.exists()) {
+    throw new Exception("target/services-graph.json should exist");
+}
+
+String json = new String(Files.readAllBytes(outputFile.toPath()));
+if (!json.contains("\"elements\"")) {
+    throw new Exception("JSON should contain 'elements' key");
+}
+if (!json.contains("\"nodes\"")) {
+    throw new Exception("JSON should contain 'nodes' key");
+}
+
+// Verify build log shows config file was loaded (not default)
+File buildLog = new File(basedir, "build.log");
+String logContent = new String(Files.readAllBytes(buildLog.toPath()));
+if (!logContent.contains("Loading configuration from")) {
+    throw new Exception("Build log should contain 'Loading configuration from' message proving configFile was used");
+}
+if (!logContent.contains("Analysis complete")) {
+    throw new Exception("Build log should contain analysis summary");
+}
