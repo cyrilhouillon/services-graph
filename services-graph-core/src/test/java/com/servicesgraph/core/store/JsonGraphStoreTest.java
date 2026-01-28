@@ -390,6 +390,53 @@ class JsonGraphStoreTest {
         assertThat(loaded.getNodesByUseCase("OrderModification")).hasSize(1);
     }
 
+    // ========== Task 5.1: Test roundtrip preserves source location ==========
+
+    @Test
+    void should_preserve_source_location_in_roundtrip() throws IOException {
+        // Given
+        Graph original = new Graph();
+        Node nodeWithSource = new Node(
+                "com.example.ServiceA.methodA()V",
+                "ServiceA.methodA()",
+                "com.example.ServiceA",
+                "methodA",
+                "()V",
+                NodeType.METHOD
+        );
+        nodeWithSource.setSourceFile("ServiceA.java");
+        nodeWithSource.setLineNumber(42);
+
+        Node nodeWithoutSource = new Node(
+                "com.example.ServiceB.methodB()V",
+                "ServiceB.methodB()",
+                "com.example.ServiceB",
+                "methodB",
+                "()V",
+                NodeType.METHOD
+        );
+        // No source location set — should remain null
+
+        original.addNode(nodeWithSource);
+        original.addNode(nodeWithoutSource);
+
+        Path path = tempDir.resolve("source-location-roundtrip.json");
+
+        // When
+        store.save(original, path);
+        Graph loaded = store.load(path);
+
+        // Then — node with source location preserved
+        Node loadedWithSource = loaded.getNode("com.example.ServiceA.methodA()V").orElseThrow();
+        assertThat(loadedWithSource.getSourceFile()).isEqualTo("ServiceA.java");
+        assertThat(loadedWithSource.getLineNumber()).isEqualTo(42);
+
+        // Node without source location stays null
+        Node loadedWithoutSource = loaded.getNode("com.example.ServiceB.methodB()V").orElseThrow();
+        assertThat(loadedWithoutSource.getSourceFile()).isNull();
+        assertThat(loadedWithoutSource.getLineNumber()).isNull();
+    }
+
     // ========== Edge Cases ==========
 
     @Test

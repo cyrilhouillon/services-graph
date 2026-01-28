@@ -169,6 +169,92 @@ class GraphTest {
     }
 
     @Nested
+    @DisplayName("removeEdge")
+    class RemoveEdgeTests {
+
+        @Test
+        @DisplayName("should remove existing edge by id")
+        void should_remove_existing_edge() {
+            Node source = createNode("com.example.Controller", "handle", "()V");
+            Node target = createNode("com.example.Service", "process", "()V");
+            graph.addNode(source);
+            graph.addNode(target);
+
+            Edge edge = Edge.builder().source(source.getId()).target(target.getId()).build();
+            graph.addEdge(edge);
+            assertThat(graph.getEdgeCount()).isEqualTo(1);
+
+            boolean removed = graph.removeEdge(edge.getId());
+
+            assertThat(removed).isTrue();
+            assertThat(graph.getEdgeCount()).isZero();
+            assertThat(graph.getEdges()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should return false when edge id does not exist")
+        void should_return_false_when_edge_not_found() {
+            boolean removed = graph.removeEdge("non-existent-id");
+
+            assertThat(removed).isFalse();
+        }
+
+        @Test
+        @DisplayName("should batch remove multiple edges efficiently")
+        void should_batch_remove_multiple_edges() {
+            Node source = createNode("com.example.Controller", "handle", "()V");
+            Node target1 = createNode("com.example.Service1", "process", "()V");
+            Node target2 = createNode("com.example.Service2", "process", "()V");
+            Node target3 = createNode("com.example.Service3", "process", "()V");
+            graph.addNode(source);
+            graph.addNode(target1);
+            graph.addNode(target2);
+            graph.addNode(target3);
+
+            Edge e1 = Edge.builder().source(source.getId()).target(target1.getId()).build();
+            Edge e2 = Edge.builder().source(source.getId()).target(target2.getId()).build();
+            Edge e3 = Edge.builder().source(source.getId()).target(target3.getId()).build();
+            graph.addEdge(e1);
+            graph.addEdge(e2);
+            graph.addEdge(e3);
+            assertThat(graph.getEdgeCount()).isEqualTo(3);
+
+            int removed = graph.removeEdges(Set.of(e1.getId(), e3.getId()));
+
+            assertThat(removed).isEqualTo(2);
+            assertThat(graph.getEdgeCount()).isEqualTo(1);
+            assertThat(graph.getEdges().get(0).getId()).isEqualTo(e2.getId());
+            assertThat(graph.getOutgoingEdges(source.getId())).hasSize(1);
+            assertThat(graph.getIncomingEdges(target1.getId())).isEmpty();
+            assertThat(graph.getIncomingEdges(target3.getId())).isEmpty();
+        }
+
+        @Test
+        @DisplayName("should return zero when batch removing with empty set")
+        void should_return_zero_for_empty_batch_removal() {
+            assertThat(graph.removeEdges(Set.of())).isZero();
+            assertThat(graph.removeEdges(null)).isZero();
+        }
+
+        @Test
+        @DisplayName("should update outgoing and incoming indexes after removal")
+        void should_update_indexes_after_removal() {
+            Node source = createNode("com.example.Controller", "handle", "()V");
+            Node target = createNode("com.example.Service", "process", "()V");
+            graph.addNode(source);
+            graph.addNode(target);
+
+            Edge edge = Edge.builder().source(source.getId()).target(target.getId()).build();
+            graph.addEdge(edge);
+
+            graph.removeEdge(edge.getId());
+
+            assertThat(graph.getOutgoingEdges(source.getId())).isEmpty();
+            assertThat(graph.getIncomingEdges(target.getId())).isEmpty();
+        }
+    }
+
+    @Nested
     @DisplayName("getOutgoingEdges")
     class GetOutgoingEdgesTests {
 

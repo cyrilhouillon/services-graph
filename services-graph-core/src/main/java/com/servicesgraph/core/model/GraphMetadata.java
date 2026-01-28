@@ -27,7 +27,8 @@ import java.util.Objects;
  *   "outputPointCount": 12,
  *   "excludedOutputPointCount": 3,
  *   "forceIncludedOutputPointCount": 0,
- *   "skippedByScopeCount": 15
+ *   "skippedByScopeCount": 15,
+ *   "sourceMappedMethodCount": 38
  * }
  * }</pre>
  *
@@ -40,7 +41,8 @@ import java.util.Objects;
  */
 @JsonPropertyOrder({"projectName", "analyzedAt", "nodeCount", "edgeCount", "useCaseCount", "entryPointCount",
         "excludedEntryPointCount", "forceIncludedEntryPointCount", "outputPointCount",
-        "excludedOutputPointCount", "forceIncludedOutputPointCount", "skippedByScopeCount"})
+        "excludedOutputPointCount", "forceIncludedOutputPointCount", "skippedByScopeCount",
+        "sourceMappedMethodCount", "springComponentCount", "injectedFieldCount", "resolvedCallCount"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class GraphMetadata {
 
@@ -56,6 +58,10 @@ public class GraphMetadata {
     private int excludedOutputPointCount;
     private int forceIncludedOutputPointCount;
     private int skippedByScopeCount;
+    private int sourceMappedMethodCount;
+    private int springComponentCount;
+    private int injectedFieldCount;
+    private int resolvedCallCount;
 
     /**
      * Creates a new GraphMetadata with default values.
@@ -246,6 +252,62 @@ public class GraphMetadata {
         this.skippedByScopeCount = skippedByScopeCount;
     }
 
+    /**
+     * Returns the number of methods with source line number mapping.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("sourceMappedMethodCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getSourceMappedMethodCount() {
+        return sourceMappedMethodCount;
+    }
+
+    public void setSourceMappedMethodCount(int sourceMappedMethodCount) {
+        this.sourceMappedMethodCount = sourceMappedMethodCount;
+    }
+
+    /**
+     * Returns the number of Spring component classes detected.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("springComponentCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getSpringComponentCount() {
+        return springComponentCount;
+    }
+
+    public void setSpringComponentCount(int springComponentCount) {
+        this.springComponentCount = springComponentCount;
+    }
+
+    /**
+     * Returns the number of injected fields detected.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("injectedFieldCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getInjectedFieldCount() {
+        return injectedFieldCount;
+    }
+
+    public void setInjectedFieldCount(int injectedFieldCount) {
+        this.injectedFieldCount = injectedFieldCount;
+    }
+
+    /**
+     * Returns the number of calls resolved via Spring DI.
+     * Only included in JSON when non-zero.
+     */
+    @JsonProperty("resolvedCallCount")
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    public int getResolvedCallCount() {
+        return resolvedCallCount;
+    }
+
+    public void setResolvedCallCount(int resolvedCallCount) {
+        this.resolvedCallCount = resolvedCallCount;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -261,6 +323,10 @@ public class GraphMetadata {
                 excludedOutputPointCount == that.excludedOutputPointCount &&
                 forceIncludedOutputPointCount == that.forceIncludedOutputPointCount &&
                 skippedByScopeCount == that.skippedByScopeCount &&
+                sourceMappedMethodCount == that.sourceMappedMethodCount &&
+                springComponentCount == that.springComponentCount &&
+                injectedFieldCount == that.injectedFieldCount &&
+                resolvedCallCount == that.resolvedCallCount &&
                 Objects.equals(projectName, that.projectName) &&
                 Objects.equals(analyzedAt, that.analyzedAt);
     }
@@ -270,7 +336,8 @@ public class GraphMetadata {
         return Objects.hash(projectName, analyzedAt, nodeCount, edgeCount, useCaseCount,
                 entryPointCount, excludedEntryPointCount, forceIncludedEntryPointCount,
                 outputPointCount, excludedOutputPointCount, forceIncludedOutputPointCount,
-                skippedByScopeCount);
+                skippedByScopeCount, sourceMappedMethodCount,
+                springComponentCount, injectedFieldCount, resolvedCallCount);
     }
 
     @Override
@@ -288,6 +355,10 @@ public class GraphMetadata {
                 ", excludedOutputPointCount=" + excludedOutputPointCount +
                 ", forceIncludedOutputPointCount=" + forceIncludedOutputPointCount +
                 ", skippedByScopeCount=" + skippedByScopeCount +
+                ", sourceMappedMethodCount=" + sourceMappedMethodCount +
+                ", springComponentCount=" + springComponentCount +
+                ", injectedFieldCount=" + injectedFieldCount +
+                ", resolvedCallCount=" + resolvedCallCount +
                 '}';
     }
 }

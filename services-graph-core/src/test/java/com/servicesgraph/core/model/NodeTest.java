@@ -1,5 +1,7 @@
 package com.servicesgraph.core.model;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -295,6 +297,132 @@ class NodeTest {
     }
 
     @Nested
+    @DisplayName("sourceLocation JSON serialization")
+    class SourceLocationSerializationTests {
+
+        private final ObjectMapper mapper = new ObjectMapper();
+
+        @Test
+        @DisplayName("should serialize sourceLocation as object with file and line")
+        void should_serialize_source_location_as_object() throws Exception {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .sourceFile("Test.java")
+                    .lineNumber(42)
+                    .build();
+
+            String json = mapper.writeValueAsString(node);
+            JsonNode jsonNode = mapper.readTree(json);
+
+            assertThat(jsonNode.has("sourceLocation")).isTrue();
+            assertThat(jsonNode.get("sourceLocation").get("file").asText()).isEqualTo("Test.java");
+            assertThat(jsonNode.get("sourceLocation").get("line").asInt()).isEqualTo(42);
+
+            // Should NOT have separate sourceFile/lineNumber fields in JSON
+            assertThat(jsonNode.has("sourceFile")).isFalse();
+            assertThat(jsonNode.has("lineNumber")).isFalse();
+        }
+
+        @Test
+        @DisplayName("should omit sourceLocation when sourceFile is null")
+        void should_omit_source_location_when_file_null() throws Exception {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .lineNumber(42)
+                    .build();
+
+            String json = mapper.writeValueAsString(node);
+            JsonNode jsonNode = mapper.readTree(json);
+
+            assertThat(jsonNode.has("sourceLocation")).isFalse();
+        }
+
+        @Test
+        @DisplayName("should omit sourceLocation when lineNumber is null")
+        void should_omit_source_location_when_line_null() throws Exception {
+            Node node = Node.builder()
+                    .className("com.example.Test")
+                    .methodName("method")
+                    .methodDescriptor("()V")
+                    .sourceFile("Test.java")
+                    .build();
+
+            String json = mapper.writeValueAsString(node);
+            JsonNode jsonNode = mapper.readTree(json);
+
+            assertThat(jsonNode.has("sourceLocation")).isFalse();
+        }
+
+        @Test
+        @DisplayName("should deserialize sourceLocation from object format")
+        void should_deserialize_source_location_from_object() throws Exception {
+            String json = """
+                    {
+                        "id": "com.example.Test.method()V",
+                        "label": "Test.method()",
+                        "className": "com.example.Test",
+                        "methodName": "method",
+                        "methodDescriptor": "()V",
+                        "type": "METHOD",
+                        "sourceLocation": {
+                            "file": "Test.java",
+                            "line": 42
+                        }
+                    }
+                    """;
+
+            Node node = mapper.readValue(json, Node.class);
+
+            assertThat(node.getSourceFile()).isEqualTo("Test.java");
+            assertThat(node.getLineNumber()).isEqualTo(42);
+        }
+
+        @Test
+        @DisplayName("should deserialize from legacy separate sourceFile/lineNumber fields")
+        void should_deserialize_from_legacy_separate_fields() throws Exception {
+            String json = """
+                    {
+                        "id": "com.example.Test.method()V",
+                        "label": "Test.method()",
+                        "className": "com.example.Test",
+                        "methodName": "method",
+                        "methodDescriptor": "()V",
+                        "type": "METHOD",
+                        "sourceFile": "Test.java",
+                        "lineNumber": 42
+                    }
+                    """;
+
+            Node node = mapper.readValue(json, Node.class);
+
+            assertThat(node.getSourceFile()).isEqualTo("Test.java");
+            assertThat(node.getLineNumber()).isEqualTo(42);
+        }
+
+        @Test
+        @DisplayName("should round-trip serialize and deserialize with source location")
+        void should_round_trip_source_location() throws Exception {
+            Node original = Node.builder()
+                    .className("com.example.OrderController")
+                    .methodName("createOrder")
+                    .methodDescriptor("()V")
+                    .sourceFile("OrderController.java")
+                    .lineNumber(55)
+                    .build();
+
+            String json = mapper.writeValueAsString(original);
+            Node deserialized = mapper.readValue(json, Node.class);
+
+            assertThat(deserialized.getSourceFile()).isEqualTo("OrderController.java");
+            assertThat(deserialized.getLineNumber()).isEqualTo(55);
+        }
+    }
+
+    @Nested
     @DisplayName("entryPoint")
     class EntryPointTests {
 
@@ -370,6 +498,7 @@ class NodeTest {
                     null,  // useCases
                     null,  // sourceFile
                     null,  // lineNumber
+                    null,  // sourceLocation
                     true,  // entryPoint
                     "NO_CALLERS",  // entryPointType
                     null,  // outputPoint
@@ -456,6 +585,7 @@ class NodeTest {
                     null,  // useCases
                     null,  // sourceFile
                     null,  // lineNumber
+                    null,  // sourceLocation
                     null,  // entryPoint
                     null,  // entryPointType
                     true,  // outputPoint

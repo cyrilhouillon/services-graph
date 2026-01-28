@@ -164,6 +164,64 @@ class GraphMetadataTest {
     }
 
     @Nested
+    @DisplayName("Spring DI fields")
+    class SpringDiFieldTests {
+
+        @Test
+        @DisplayName("should store and retrieve Spring DI counts")
+        void should_store_spring_di_counts() {
+            GraphMetadata metadata = new GraphMetadata("project");
+            metadata.setSpringComponentCount(5);
+            metadata.setInjectedFieldCount(12);
+            metadata.setResolvedCallCount(8);
+
+            assertThat(metadata.getSpringComponentCount()).isEqualTo(5);
+            assertThat(metadata.getInjectedFieldCount()).isEqualTo(12);
+            assertThat(metadata.getResolvedCallCount()).isEqualTo(8);
+        }
+
+        @Test
+        @DisplayName("should default Spring DI counts to zero")
+        void should_default_spring_di_counts_to_zero() {
+            GraphMetadata metadata = new GraphMetadata("project");
+
+            assertThat(metadata.getSpringComponentCount()).isZero();
+            assertThat(metadata.getInjectedFieldCount()).isZero();
+            assertThat(metadata.getResolvedCallCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("should include Spring DI counts in equality check")
+        void should_include_spring_di_in_equality() {
+            Instant timestamp = Instant.parse("2026-01-23T14:30:00Z");
+
+            GraphMetadata metadata1 = new GraphMetadata("project");
+            metadata1.setAnalyzedAt(timestamp);
+            metadata1.setSpringComponentCount(5);
+
+            GraphMetadata metadata2 = new GraphMetadata("project");
+            metadata2.setAnalyzedAt(timestamp);
+            metadata2.setSpringComponentCount(0);
+
+            assertThat(metadata1).isNotEqualTo(metadata2);
+        }
+
+        @Test
+        @DisplayName("should include Spring DI counts in toString")
+        void should_include_spring_di_in_toString() {
+            GraphMetadata metadata = new GraphMetadata("project");
+            metadata.setSpringComponentCount(3);
+            metadata.setInjectedFieldCount(7);
+            metadata.setResolvedCallCount(4);
+
+            String str = metadata.toString();
+            assertThat(str).contains("springComponentCount=3");
+            assertThat(str).contains("injectedFieldCount=7");
+            assertThat(str).contains("resolvedCallCount=4");
+        }
+    }
+
+    @Nested
     @DisplayName("toString")
     class ToStringTests {
 

@@ -13,8 +13,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.jar.JarEntry;
@@ -62,8 +64,10 @@ public class BytecodeAnalyzer {
     private static final Logger log = LoggerFactory.getLogger(BytecodeAnalyzer.class);
 
     private final ClassAnalyzer classAnalyzer;
+    private final SpringDiResolver springDiResolver;
     private AnalysisConfig analysisConfig;
     private final Set<String> analyzedClassNames = new HashSet<>();
+    private final List<ClassAnalyzer.Result> classResults = new ArrayList<>();
     private List<Pattern> scopeIncludePatterns = List.of();
     private List<Pattern> scopeExcludePatterns = List.of();
 
@@ -72,6 +76,7 @@ public class BytecodeAnalyzer {
      */
     public BytecodeAnalyzer() {
         this.classAnalyzer = new ClassAnalyzer();
+        this.springDiResolver = new SpringDiResolver();
     }
 
     /**
@@ -166,6 +171,7 @@ public class BytecodeAnalyzer {
         log.info("Starting analysis of directory: {}", directory);
 
         analyzedClassNames.clear();
+        classResults.clear();
         Graph graph = new Graph();
         AnalysisResult.Builder resultBuilder = AnalysisResult.builder().graph(graph);
 
@@ -173,6 +179,9 @@ public class BytecodeAnalyzer {
             paths.filter(p -> p.toString().endsWith(".class"))
                     .forEach(classFile -> analyzeClassFile(classFile, graph, resultBuilder));
         }
+
+        // Post-processing: Spring DI resolution (BEFORE entry/output point detection)
+        resolveSpringDi(graph, resultBuilder);
 
         // Post-processing: detect entry points and output points
         int entryPointCount = detectEntryPoints(graph);
@@ -201,6 +210,7 @@ public class BytecodeAnalyzer {
         log.info("Starting analysis of JAR: {}", jarPath);
 
         analyzedClassNames.clear();
+        classResults.clear();
         Graph graph = new Graph();
         AnalysisResult.Builder resultBuilder = AnalysisResult.builder().graph(graph);
 
@@ -209,6 +219,9 @@ public class BytecodeAnalyzer {
                     .filter(entry -> entry.getName().endsWith(".class"))
                     .forEach(entry -> analyzeJarEntry(jarFile, entry, graph, resultBuilder));
         }
+
+        // Post-processing: Spring DI resolution (BEFORE entry/output point detection)
+        resolveSpringDi(graph, resultBuilder);
 
         // Post-processing: detect entry points and output points
         int entryPointCount = detectEntryPoints(graph);
@@ -277,10 +290,18 @@ public class BytecodeAnalyzer {
         // Track analyzed class name for output point detection
         analyzedClassNames.add(classResult.getClassName());
 
+        // Collect class result for Spring DI resolution post-processing
+        classResults.add(classResult);
+
         // Add nodes first (Graph.addEdge validates that source/target exist)
         for (Node node : classResult.getNodes()) {
             if (!graph.containsNode(node.getId())) {
                 graph.addNode(node);
+            }
+
+            // Count source-mapped methods
+            if (node.getLineNumber() != null) {
+                resultBuilder.incrementSourceMappedMethodCount();
             }
 
             // Register node with its use cases
@@ -486,5 +507,38 @@ public class BytecodeAnalyzer {
         graph.getMetadata().setForceIncludedOutputPointCount(result.forceIncludedCount());
 
         return result.finalCount();
+    }
+
+    /**
+     * Resolves Spring Dependency Injection by replacing interface-targeted edges
+     * with implementation-targeted edges.
+     *
+     * <p>This method must be called AFTER all classes are analyzed (classResults is populated)
+     * and BEFORE entry/output point detection, so that resolved edges are considered
+     * for entry/output point analysis.</p>
+     *
+     * @param graph         the graph to modify
+     * @param resultBuilder the result builder to update with Spring DI statistics
+     */
+    private void resolveSpringDi(Graph graph, AnalysisResult.Builder resultBuilder) {
+        if (classResults.isEmpty()) {
+            return;
+        }
+
+        // Build implementation map from class hierarchy data
+        Map<String, Set<String>> implementationMap = springDiResolver.buildImplementationMap(classResults);
+
+        // Resolve injected field calls
+        SpringDiResolver.ResolutionResult diResult = springDiResolver.resolve(graph, classResults, implementationMap);
+
+        // Update result builder with Spring DI statistics
+        if (diResult.springComponentCount() > 0) {
+            resultBuilder.springComponentCount(diResult.springComponentCount());
+            resultBuilder.injectedFieldCount(diResult.injectedFieldCount());
+            resultBuilder.resolvedCallCount(diResult.resolvedCallCount());
+
+            log.debug("Spring DI: {} components, {} injected fields, {} resolved calls",
+                    diResult.springComponentCount(), diResult.injectedFieldCount(), diResult.resolvedCallCount());
+        }
     }
 }

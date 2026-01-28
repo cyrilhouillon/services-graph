@@ -290,6 +290,109 @@ class BytecodeAnalyzerIntegrationTest {
     }
 
     @Nested
+    @DisplayName("Source Mapping Integration Tests")
+    class SourceMappingIntegrationTests {
+
+        @Test
+        @DisplayName("Should populate sourceFile on methods from compiled classes")
+        void should_populate_source_file_on_real_compiled_classes() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path coreClassesDir = projectRoot.resolve("services-graph-core/target/classes");
+            assumeThat(Files.isDirectory(coreClassesDir))
+                    .as("core module classes available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(coreClassesDir);
+
+            // Then - Maven compiles with debug info by default, so sourceFile should be present
+            // on at least some nodes (placeholder nodes from cross-class edges may lack it)
+            Graph graph = result.getGraph();
+            long nodesWithSourceFile = graph.getNodes().stream()
+                    .filter(n -> n.getSourceFile() != null)
+                    .count();
+
+            assertThat(nodesWithSourceFile)
+                    .as("some nodes should have sourceFile populated for Maven-compiled classes")
+                    .isGreaterThan(0);
+
+            // All populated sourceFiles should end with .java
+            boolean allJavaFiles = graph.getNodes().stream()
+                    .filter(n -> n.getSourceFile() != null)
+                    .allMatch(n -> n.getSourceFile().endsWith(".java"));
+            assertThat(allJavaFiles)
+                    .as("all sourceFile values should end with .java")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("Should populate lineNumber on methods from compiled classes")
+        void should_populate_line_number_on_real_compiled_classes() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path coreClassesDir = projectRoot.resolve("services-graph-core/target/classes");
+            assumeThat(Files.isDirectory(coreClassesDir))
+                    .as("core module classes available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(coreClassesDir);
+
+            // Then - source-mapped method count should match nodes with lineNumber
+            Graph graph = result.getGraph();
+            long nodesWithLineNumber = graph.getNodes().stream()
+                    .filter(n -> n.getLineNumber() != null)
+                    .count();
+
+            assertThat(nodesWithLineNumber)
+                    .as("some nodes should have lineNumber populated for Maven-compiled classes")
+                    .isGreaterThan(0);
+
+            // All populated lineNumbers should be positive
+            boolean allPositive = graph.getNodes().stream()
+                    .filter(n -> n.getLineNumber() != null)
+                    .allMatch(n -> n.getLineNumber() > 0);
+            assertThat(allPositive)
+                    .as("all lineNumber values should be positive")
+                    .isTrue();
+        }
+
+        @Test
+        @DisplayName("Should report source mapping statistics in analysis result")
+        void should_report_source_mapping_statistics() throws IOException {
+            Path projectRoot = findProjectRoot();
+            assumeThat(projectRoot).isNotNull();
+
+            Path coreClassesDir = projectRoot.resolve("services-graph-core/target/classes");
+            assumeThat(Files.isDirectory(coreClassesDir))
+                    .as("core module classes available")
+                    .isTrue();
+
+            // Given
+            BytecodeAnalyzer analyzer = new BytecodeAnalyzer();
+
+            // When
+            AnalysisResult result = analyzer.analyzeDirectory(coreClassesDir);
+
+            // Then - most methods should have source mapping (Maven default includes debug info)
+            assertThat(result.getSourceMappedMethodCount())
+                    .as("source-mapped method count should be positive")
+                    .isGreaterThan(0);
+            assertThat(result.getSummary()).contains("source mapping:");
+            assertThat(result.getSummary()).contains("methods with line numbers");
+        }
+    }
+
+    @Nested
     @DisplayName("UseCase Integration Tests")
     class UseCaseIntegrationTests {
 

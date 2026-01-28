@@ -179,6 +179,76 @@ public class Graph {
     }
 
     /**
+     * Removes an edge from the graph by its ID.
+     *
+     * <p>Removes the edge from the main list and updates both the outgoing
+     * and incoming edge indexes. If no edge with the given ID exists,
+     * this method does nothing.</p>
+     *
+     * @param edgeId the ID of the edge to remove
+     * @return true if an edge was removed, false if no edge with that ID exists
+     */
+    public boolean removeEdge(String edgeId) {
+        Edge toRemove = null;
+        for (Edge edge : edges) {
+            if (edge.getId().equals(edgeId)) {
+                toRemove = edge;
+                break;
+            }
+        }
+        if (toRemove == null) {
+            return false;
+        }
+        edges.remove(toRemove);
+
+        // Update indexes
+        List<Edge> outgoing = outgoingEdgesIndex.get(toRemove.getSource());
+        if (outgoing != null) {
+            outgoing.remove(toRemove);
+        }
+        List<Edge> incoming = incomingEdgesIndex.get(toRemove.getTarget());
+        if (incoming != null) {
+            incoming.remove(toRemove);
+        }
+        return true;
+    }
+
+    /**
+     * Removes multiple edges from the graph in a single pass.
+     *
+     * <p>More efficient than calling {@link #removeEdge(String)} repeatedly,
+     * as this performs a single O(n) scan of the edge list instead of O(n*k)
+     * where k is the number of edges to remove.</p>
+     *
+     * @param edgeIds the set of edge IDs to remove
+     * @return the number of edges actually removed
+     */
+    public int removeEdges(Set<String> edgeIds) {
+        if (edgeIds == null || edgeIds.isEmpty()) {
+            return 0;
+        }
+        int removed = 0;
+        Iterator<Edge> it = edges.iterator();
+        while (it.hasNext()) {
+            Edge edge = it.next();
+            if (edgeIds.contains(edge.getId())) {
+                it.remove();
+                // Update indexes
+                List<Edge> outgoing = outgoingEdgesIndex.get(edge.getSource());
+                if (outgoing != null) {
+                    outgoing.remove(edge);
+                }
+                List<Edge> incoming = incomingEdgesIndex.get(edge.getTarget());
+                if (incoming != null) {
+                    incoming.remove(edge);
+                }
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    /**
      * Returns all edges in the graph.
      *
      * @return an unmodifiable list of edges

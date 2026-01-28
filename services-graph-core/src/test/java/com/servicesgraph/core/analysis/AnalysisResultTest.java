@@ -140,6 +140,29 @@ class AnalysisResultTest {
         }
 
         @Test
+        @DisplayName("should include source mapping info in summary")
+        void should_include_source_mapping_info_in_summary() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .sourceFile("Service.java")
+                    .lineNumber(10)
+                    .build());
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("stop")
+                    .methodDescriptor("()V")
+                    .build());
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null, 0, 1);
+
+            assertThat(result.getSummary()).contains("source mapping: 1 of 2 methods with line numbers");
+            assertThat(result.getSourceMappedMethodCount()).isEqualTo(1);
+        }
+
+        @Test
         @DisplayName("should not include scope info when no classes were skipped")
         void should_not_include_scope_info_when_no_classes_skipped() {
             Graph graph = new Graph();
@@ -153,6 +176,68 @@ class AnalysisResultTest {
 
             assertThat(result.getSummary()).doesNotContain("scope:");
             assertThat(result.getSkippedByScopeCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("should include Spring DI info when components detected")
+        void should_include_spring_di_info_when_components_detected() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null, 0, 1, 3, 5, 2);
+
+            assertThat(result.getSummary()).contains("Spring DI: 3 components, 5 injected fields, 2 resolved calls");
+            assertThat(result.getSpringComponentCount()).isEqualTo(3);
+            assertThat(result.getInjectedFieldCount()).isEqualTo(5);
+            assertThat(result.getResolvedCallCount()).isEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("should not include Spring DI info when no components detected")
+        void should_not_include_spring_di_info_when_no_components() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+
+            AnalysisResult result = new AnalysisResult(graph, 1, null);
+
+            assertThat(result.getSummary()).doesNotContain("Spring DI:");
+            assertThat(result.getSpringComponentCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("should build Spring DI stats via builder")
+        void should_build_spring_di_stats_via_builder() {
+            Graph graph = new Graph();
+            graph.addNode(Node.builder()
+                    .className("com.example.Service")
+                    .methodName("run")
+                    .methodDescriptor("()V")
+                    .build());
+
+            AnalysisResult result = AnalysisResult.builder()
+                    .graph(graph)
+                    .classCount(1)
+                    .springComponentCount(2)
+                    .injectedFieldCount(4)
+                    .resolvedCallCount(3)
+                    .build();
+
+            assertThat(result.getSpringComponentCount()).isEqualTo(2);
+            assertThat(result.getInjectedFieldCount()).isEqualTo(4);
+            assertThat(result.getResolvedCallCount()).isEqualTo(3);
+            assertThat(result.getSummary()).contains("Spring DI: 2 components, 4 injected fields, 3 resolved calls");
+            // Verify metadata is also updated
+            assertThat(graph.getMetadata().getSpringComponentCount()).isEqualTo(2);
+            assertThat(graph.getMetadata().getInjectedFieldCount()).isEqualTo(4);
+            assertThat(graph.getMetadata().getResolvedCallCount()).isEqualTo(3);
         }
     }
 }

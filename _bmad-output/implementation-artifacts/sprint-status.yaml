@@ -97,9 +97,9 @@ development_status:
   # Epic 5: Enhanced Accuracy (Source Mapping & Spring DI)
   # FRs: FR4, FR5
   # ============================================================
-  epic-5: backlog
-  5-1-map-bytecode-to-source-line-numbers: backlog
-  5-2-resolve-spring-dependency-injection: backlog
+  epic-5: in-progress
+  5-1-map-bytecode-to-source-line-numbers: done
+  5-2-resolve-spring-dependency-injection: review
   epic-5-retrospective: optional
 
   # ============================================================

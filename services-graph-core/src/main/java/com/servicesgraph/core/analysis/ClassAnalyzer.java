@@ -7,13 +7,17 @@ import com.servicesgraph.core.model.NodeType;
 import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Handle;
+import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -42,9 +46,9 @@ import java.util.Objects;
  * <h2>ASM Configuration</h2>
  * <p>Uses ASM 9 API with performance flags:</p>
  * <ul>
- *   <li>{@code SKIP_DEBUG} - Skips debug information (line numbers, local variables)</li>
- *   <li>{@code SKIP_FRAMES} - Skips stack map frames</li>
+ *   <li>{@code SKIP_FRAMES} - Skips stack map frames (not needed for analysis)</li>
  * </ul>
+ * <p>Debug information (line numbers, source file) is retained for source mapping (FR4).</p>
  *
  * <h2>Thread Safety</h2>
  * <p><strong>This class is NOT thread-safe.</strong> Each thread should use its own
@@ -60,11 +64,11 @@ public class ClassAnalyzer {
 
     /**
      * Performance flags for ClassReader.
-     * SKIP_DEBUG: Skip line numbers and local variable names (not needed for call graph).
      * SKIP_FRAMES: Skip StackMapFrame verification (not needed for analysis).
      * DO NOT use SKIP_CODE - we need method bodies for call detection!
+     * DO NOT use SKIP_DEBUG - we need line numbers and source file for source mapping (FR4).
      */
-    private static final int PARSE_FLAGS = ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES;
+    private static final int PARSE_FLAGS = ClassReader.SKIP_FRAMES;
 
     /**
      * Annotation descriptor for @UseCase.
@@ -76,12 +80,82 @@ public class ClassAnalyzer {
      */
     private static final String USECASES_DESCRIPTOR = "Lcom/servicesgraph/annotations/UseCases;";
 
+    // Spring stereotype annotation descriptors (class-level)
+    private static final String COMPONENT_DESCRIPTOR = "Lorg/springframework/stereotype/Component;";
+    private static final String SERVICE_DESCRIPTOR = "Lorg/springframework/stereotype/Service;";
+    private static final String REPOSITORY_DESCRIPTOR = "Lorg/springframework/stereotype/Repository;";
+    private static final String CONTROLLER_DESCRIPTOR = "Lorg/springframework/stereotype/Controller;";
+    private static final String REST_CONTROLLER_DESCRIPTOR = "Lorg/springframework/web/bind/annotation/RestController;";
+    private static final String CONFIGURATION_DESCRIPTOR = "Lorg/springframework/context/annotation/Configuration;";
+
+    // Spring/Jakarta/javax injection annotation descriptors (field/constructor-level)
+    private static final String AUTOWIRED_DESCRIPTOR = "Lorg/springframework/beans/factory/annotation/Autowired;";
+    private static final String INJECT_DESCRIPTOR = "Ljakarta/inject/Inject;";
+    private static final String INJECT_JAVAX_DESCRIPTOR = "Ljavax/inject/Inject;";
+    private static final String RESOURCE_DESCRIPTOR = "Ljakarta/annotation/Resource;";
+    private static final String RESOURCE_JAVAX_DESCRIPTOR = "Ljavax/annotation/Resource;";
+
     private static boolean isUseCaseAnnotation(String descriptor) {
         return USECASE_DESCRIPTOR.equals(descriptor);
     }
 
     private static boolean isUseCasesContainerAnnotation(String descriptor) {
         return USECASES_DESCRIPTOR.equals(descriptor);
+    }
+
+    private static boolean isSpringComponentAnnotation(String descriptor) {
+        return COMPONENT_DESCRIPTOR.equals(descriptor)
+                || SERVICE_DESCRIPTOR.equals(descriptor)
+                || REPOSITORY_DESCRIPTOR.equals(descriptor)
+                || CONTROLLER_DESCRIPTOR.equals(descriptor)
+                || REST_CONTROLLER_DESCRIPTOR.equals(descriptor)
+                || CONFIGURATION_DESCRIPTOR.equals(descriptor);
+    }
+
+    private static boolean isInjectionAnnotation(String descriptor) {
+        return AUTOWIRED_DESCRIPTOR.equals(descriptor)
+                || INJECT_DESCRIPTOR.equals(descriptor)
+                || INJECT_JAVAX_DESCRIPTOR.equals(descriptor)
+                || RESOURCE_DESCRIPTOR.equals(descriptor)
+                || RESOURCE_JAVAX_DESCRIPTOR.equals(descriptor);
+    }
+
+    /**
+     * Converts a field type descriptor to a canonical class name.
+     * E.g., "Lcom/example/OrderRepository;" becomes "com.example.OrderRepository".
+     */
+    static String descriptorToClassName(String descriptor) {
+        if (descriptor == null) {
+            return null;
+        }
+        if (descriptor.startsWith("L") && descriptor.endsWith(";")) {
+            return descriptor.substring(1, descriptor.length() - 1).replace('/', '.');
+        }
+        return descriptor.replace('/', '.');
+    }
+
+    /**
+     * Extracts a human-readable annotation type name from a descriptor.
+     * E.g., "Lorg/springframework/beans/factory/annotation/Autowired;" becomes "AUTOWIRED".
+     */
+    private static String annotationDescriptorToType(String descriptor) {
+        if (AUTOWIRED_DESCRIPTOR.equals(descriptor)) return "AUTOWIRED";
+        if (INJECT_DESCRIPTOR.equals(descriptor) || INJECT_JAVAX_DESCRIPTOR.equals(descriptor)) return "INJECT";
+        if (RESOURCE_DESCRIPTOR.equals(descriptor) || RESOURCE_JAVAX_DESCRIPTOR.equals(descriptor)) return "RESOURCE";
+        return "UNKNOWN";
+    }
+
+    /**
+     * Extracts a human-readable Spring component type name from a descriptor.
+     */
+    private static String componentDescriptorToType(String descriptor) {
+        if (COMPONENT_DESCRIPTOR.equals(descriptor)) return "COMPONENT";
+        if (SERVICE_DESCRIPTOR.equals(descriptor)) return "SERVICE";
+        if (REPOSITORY_DESCRIPTOR.equals(descriptor)) return "REPOSITORY";
+        if (CONTROLLER_DESCRIPTOR.equals(descriptor)) return "CONTROLLER";
+        if (REST_CONTROLLER_DESCRIPTOR.equals(descriptor)) return "REST_CONTROLLER";
+        if (CONFIGURATION_DESCRIPTOR.equals(descriptor)) return "CONFIGURATION";
+        return null;
     }
 
     /**
@@ -116,9 +190,15 @@ public class ClassAnalyzer {
     private static class ClassAnalyzerVisitor extends ClassVisitor {
 
         private String className;
+        private String superName;
+        private List<String> interfaces = List.of();
+        private String sourceFile;
+        private String springComponentType;
         private final List<Node> nodes = new ArrayList<>();
         private final List<Edge> edges = new ArrayList<>();
         private final List<String> classLevelUseCases = new ArrayList<>();
+        private final List<InjectedField> injectedFields = new ArrayList<>();
+        private final List<ConstructorInfo> constructors = new ArrayList<>();
 
         ClassAnalyzerVisitor() {
             super(Opcodes.ASM9);
@@ -129,7 +209,21 @@ public class ClassAnalyzer {
                           String superName, String[] interfaces) {
             // Convert internal format (com/example/Foo) to canonical (com.example.Foo)
             this.className = name.replace('/', '.');
+            this.superName = superName != null ? superName.replace('/', '.') : null;
+            if (interfaces != null && interfaces.length > 0) {
+                this.interfaces = Arrays.stream(interfaces)
+                        .map(iface -> iface.replace('/', '.'))
+                        .toList();
+            }
             log.debug("Analyzing class: {}", this.className);
+        }
+
+        @Override
+        public void visitSource(String source, String debug) {
+            this.sourceFile = source;
+            if (source == null) {
+                log.warn("Class {} has no source file attribute (compiled without debug info?)", className);
+            }
         }
 
         @Override
@@ -140,7 +234,30 @@ public class ClassAnalyzer {
             if (isUseCasesContainerAnnotation(descriptor)) {
                 return new UseCasesContainerVisitor(classLevelUseCases);
             }
+            if (isSpringComponentAnnotation(descriptor)) {
+                this.springComponentType = componentDescriptorToType(descriptor);
+                log.debug("  Spring component: {} ({})", className, springComponentType);
+            }
             return super.visitAnnotation(descriptor, visible);
+        }
+
+        @Override
+        public FieldVisitor visitField(int access, String name, String descriptor,
+                                        String signature, Object value) {
+            return new FieldVisitor(Opcodes.ASM9) {
+                @Override
+                public AnnotationVisitor visitAnnotation(String annotDescriptor, boolean visible) {
+                    // Only object types (Lcom/example/Foo;) can be injection candidates;
+                    // primitive types (I, Z, D, etc.) and arrays are skipped
+                    if (isInjectionAnnotation(annotDescriptor) && descriptor.startsWith("L")) {
+                        String fieldType = descriptorToClassName(descriptor);
+                        String annotationType = annotationDescriptorToType(annotDescriptor);
+                        injectedFields.add(new InjectedField(name, fieldType, annotationType));
+                        log.debug("  Injected field: {} {} ({})", fieldType, name, annotationType);
+                    }
+                    return super.visitAnnotation(annotDescriptor, visible);
+                }
+            };
         }
 
         @Override
@@ -154,12 +271,67 @@ public class ClassAnalyzer {
 
             log.debug("  Method: {}.{}{}", className, name, descriptor);
 
-            // Return MethodVisitor to capture calls and annotations for this method
-            return new MethodCallVisitor(Opcodes.ASM9, nodeId, edges, node, classLevelUseCases);
+            // Track constructors for constructor injection detection
+            boolean isConstructor = "<init>".equals(name);
+            ConstructorInfo constructorInfo = null;
+            if (isConstructor) {
+                constructorInfo = new ConstructorInfo(descriptor);
+                constructors.add(constructorInfo);
+            }
+
+            // Return MethodVisitor to capture calls, annotations, and line numbers for this method
+            return new MethodCallVisitor(Opcodes.ASM9, nodeId, edges, node,
+                    classLevelUseCases, sourceFile, constructorInfo);
         }
 
         Result getResult() {
-            return new Result(className, nodes, edges);
+            // Post-process: detect constructor injection
+            resolveConstructorInjection();
+
+            return new Result(className, nodes, edges, superName, interfaces,
+                    springComponentType, injectedFields);
+        }
+
+        /**
+         * Resolves constructor injection based on Spring 4.3+ rules:
+         * - Single explicit constructor on Spring component: all params are injected
+         * - Multiple constructors: only @Autowired constructor params are injected
+         */
+        private void resolveConstructorInjection() {
+            if (springComponentType == null) {
+                return; // Not a Spring component, skip
+            }
+
+            // Filter out default no-arg constructors
+            List<ConstructorInfo> explicitConstructors = constructors.stream()
+                    .filter(c -> !c.isDefaultNoArg())
+                    .toList();
+
+            if (explicitConstructors.isEmpty()) {
+                return; // Only default constructor
+            }
+
+            if (explicitConstructors.size() == 1) {
+                // Single constructor: all parameters are auto-injected (Spring 4.3+)
+                addConstructorParamsAsInjected(explicitConstructors.get(0));
+            } else {
+                // Multiple constructors: only @Autowired ones
+                for (ConstructorInfo ctor : explicitConstructors) {
+                    if (ctor.isAutowired()) {
+                        addConstructorParamsAsInjected(ctor);
+                    }
+                }
+            }
+        }
+
+        private void addConstructorParamsAsInjected(ConstructorInfo ctor) {
+            List<String> paramTypes = ctor.getParameterTypes();
+            for (int i = 0; i < paramTypes.size(); i++) {
+                String paramType = paramTypes.get(i);
+                String fieldName = "ctor$" + i; // Synthetic field name for constructor params
+                injectedFields.add(new InjectedField(fieldName, paramType, "CONSTRUCTOR"));
+                log.debug("  Constructor-injected param: {} (index {})", paramType, i);
+            }
         }
     }
 
@@ -173,14 +345,20 @@ public class ClassAnalyzer {
         private final Node node;
         private final List<String> classLevelUseCases;
         private final List<String> methodUseCases = new ArrayList<>();
+        private final String sourceFile;
+        private final ConstructorInfo constructorInfo;
+        private int firstLineNumber = -1;
 
         MethodCallVisitor(int api, String nodeId, List<Edge> edges,
-                          Node node, List<String> classLevelUseCases) {
+                          Node node, List<String> classLevelUseCases, String sourceFile,
+                          ConstructorInfo constructorInfo) {
             super(api);
             this.callerNodeId = nodeId;
             this.edges = edges;
             this.node = node;
             this.classLevelUseCases = classLevelUseCases;
+            this.sourceFile = sourceFile;
+            this.constructorInfo = constructorInfo;
         }
 
         @Override
@@ -191,7 +369,18 @@ public class ClassAnalyzer {
             if (isUseCasesContainerAnnotation(descriptor)) {
                 return new UseCasesContainerVisitor(methodUseCases);
             }
+            // Detect @Autowired on constructors
+            if (constructorInfo != null && isInjectionAnnotation(descriptor)) {
+                constructorInfo.setAutowired(true);
+            }
             return super.visitAnnotation(descriptor, visible);
+        }
+
+        @Override
+        public void visitLineNumber(int line, Label start) {
+            if (firstLineNumber < 0) {
+                firstLineNumber = line;
+            }
         }
 
         @Override
@@ -248,6 +437,12 @@ public class ClassAnalyzer {
 
         @Override
         public void visitEnd() {
+            // Set source location on node
+            node.setSourceFile(sourceFile);
+            if (firstLineNumber > 0) {
+                node.setLineNumber(firstLineNumber);
+            }
+
             // Merge class-level and method-level use cases into node
             for (String useCase : classLevelUseCases) {
                 node.addUseCase(useCase);
@@ -334,13 +529,18 @@ public class ClassAnalyzer {
     /**
      * Result of analyzing a single class.
      *
-     * <p>Contains all extracted information: class name, method nodes, and call edges.</p>
+     * <p>Contains all extracted information: class name, method nodes, call edges,
+     * class hierarchy data, and Spring DI metadata.</p>
      */
     public static class Result {
 
         private final String className;
         private final List<Node> nodes;
         private final List<Edge> edges;
+        private final String superName;
+        private final List<String> interfaces;
+        private final String springComponentType;
+        private final List<InjectedField> injectedFields;
 
         /**
          * Creates a new Result.
@@ -350,9 +550,32 @@ public class ClassAnalyzer {
          * @param edges     the call edges extracted from the class
          */
         public Result(String className, List<Node> nodes, List<Edge> edges) {
+            this(className, nodes, edges, null, List.of(), null, List.of());
+        }
+
+        /**
+         * Creates a new Result with class hierarchy and Spring DI data.
+         *
+         * @param className           the fully qualified class name
+         * @param nodes               the method nodes extracted from the class
+         * @param edges               the call edges extracted from the class
+         * @param superName           the superclass name (canonical format)
+         * @param interfaces          the implemented interface names (canonical format)
+         * @param springComponentType the Spring component type (e.g., "SERVICE"), or null
+         * @param injectedFields      the list of injected fields detected
+         */
+        public Result(String className, List<Node> nodes, List<Edge> edges,
+                       String superName, List<String> interfaces,
+                       String springComponentType, List<InjectedField> injectedFields) {
             this.className = className;
             this.nodes = Collections.unmodifiableList(new ArrayList<>(nodes));
             this.edges = Collections.unmodifiableList(new ArrayList<>(edges));
+            this.superName = superName;
+            this.interfaces = interfaces != null ? List.copyOf(interfaces) : List.of();
+            this.springComponentType = springComponentType;
+            this.injectedFields = injectedFields != null
+                    ? Collections.unmodifiableList(new ArrayList<>(injectedFields))
+                    : List.of();
         }
 
         /**
@@ -386,6 +609,42 @@ public class ClassAnalyzer {
         }
 
         /**
+         * Returns the superclass name in canonical format, or null.
+         *
+         * @return the superclass name (e.g., "java.lang.Object")
+         */
+        public String getSuperName() {
+            return superName;
+        }
+
+        /**
+         * Returns the implemented interface names in canonical format.
+         *
+         * @return unmodifiable list of interface names
+         */
+        public List<String> getInterfaces() {
+            return interfaces;
+        }
+
+        /**
+         * Returns the Spring component type if this class is annotated with a Spring stereotype.
+         *
+         * @return the component type (e.g., "SERVICE", "REPOSITORY"), or null if not a Spring component
+         */
+        public String getSpringComponentType() {
+            return springComponentType;
+        }
+
+        /**
+         * Returns the list of injected fields detected on this class.
+         *
+         * @return unmodifiable list of injected fields
+         */
+        public List<InjectedField> getInjectedFields() {
+            return injectedFields;
+        }
+
+        /**
          * Returns the number of methods found in this class.
          *
          * @return method count
@@ -409,7 +668,98 @@ public class ClassAnalyzer {
                     "className='" + className + '\'' +
                     ", methods=" + nodes.size() +
                     ", calls=" + edges.size() +
+                    ", springComponentType=" + springComponentType +
+                    ", injectedFields=" + injectedFields.size() +
                     '}';
+        }
+    }
+
+    /**
+     * Represents a field detected as injected via Spring DI annotations.
+     */
+    public static class InjectedField {
+
+        private final String fieldName;
+        private final String typeName;
+        private final String annotationType;
+
+        /**
+         * Creates a new InjectedField.
+         *
+         * @param fieldName      the field name
+         * @param typeName       the canonical class name of the field type
+         * @param annotationType the annotation type (e.g., "AUTOWIRED", "INJECT", "CONSTRUCTOR")
+         */
+        public InjectedField(String fieldName, String typeName, String annotationType) {
+            this.fieldName = fieldName;
+            this.typeName = typeName;
+            this.annotationType = annotationType;
+        }
+
+        public String getFieldName() {
+            return fieldName;
+        }
+
+        public String getTypeName() {
+            return typeName;
+        }
+
+        public String getAnnotationType() {
+            return annotationType;
+        }
+
+        @Override
+        public String toString() {
+            return "InjectedField{" +
+                    "fieldName='" + fieldName + '\'' +
+                    ", typeName='" + typeName + '\'' +
+                    ", annotationType='" + annotationType + '\'' +
+                    '}';
+        }
+    }
+
+    /**
+     * Tracks constructor information for constructor injection detection.
+     */
+    static class ConstructorInfo {
+
+        private final String descriptor;
+        private boolean autowired;
+
+        ConstructorInfo(String descriptor) {
+            this.descriptor = descriptor;
+        }
+
+        boolean isDefaultNoArg() {
+            return "()V".equals(descriptor);
+        }
+
+        boolean isAutowired() {
+            return autowired;
+        }
+
+        void setAutowired(boolean autowired) {
+            this.autowired = autowired;
+        }
+
+        /**
+         * Parses the constructor descriptor to extract parameter type names.
+         * E.g., "(Lcom/example/OrderRepository;Lcom/example/PaymentService;)V"
+         * becomes ["com.example.OrderRepository", "com.example.PaymentService"]
+         */
+        List<String> getParameterTypes() {
+            Type[] argTypes = Type.getArgumentTypes(descriptor);
+            List<String> result = new ArrayList<>();
+            for (Type argType : argTypes) {
+                if (argType.getSort() == Type.OBJECT) {
+                    result.add(argType.getClassName());
+                } else if (argType.getSort() == Type.ARRAY
+                        && argType.getElementType().getSort() == Type.OBJECT) {
+                    result.add(argType.getElementType().getClassName());
+                }
+                // Skip primitive types — they can't be injected
+            }
+            return result;
         }
     }
 }

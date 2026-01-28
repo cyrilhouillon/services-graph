@@ -372,8 +372,8 @@ class GraphSerializationTest {
             assertThat(nodeJson.get("methodName").asText()).isEqualTo("createOrder");
             assertThat(nodeJson.get("methodDescriptor").asText()).isEqualTo("(Lcom/example/OrderRequest;)Lcom/example/Order;");
             assertThat(nodeJson.get("type").asText()).isEqualTo("ENTRY_POINT");
-            assertThat(nodeJson.get("sourceFile").asText()).isEqualTo("OrderController.java");
-            assertThat(nodeJson.get("lineNumber").asInt()).isEqualTo(42);
+            assertThat(nodeJson.get("sourceLocation").get("file").asText()).isEqualTo("OrderController.java");
+            assertThat(nodeJson.get("sourceLocation").get("line").asInt()).isEqualTo(42);
             assertThat(nodeJson.get("useCases").isArray()).isTrue();
             assertThat(nodeJson.get("useCases").size()).isEqualTo(2);
         }

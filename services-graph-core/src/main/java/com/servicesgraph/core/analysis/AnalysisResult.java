@@ -46,6 +46,10 @@ public class AnalysisResult {
     private final List<String> warnings;
 
     private final int skippedByScopeCount;
+    private final int sourceMappedMethodCount;
+    private final int springComponentCount;
+    private final int injectedFieldCount;
+    private final int resolvedCallCount;
 
     /**
      * Creates a new AnalysisResult.
@@ -55,7 +59,7 @@ public class AnalysisResult {
      * @param warnings   list of warning messages for issues encountered
      */
     public AnalysisResult(Graph graph, int classCount, List<String> warnings) {
-        this(graph, classCount, warnings, 0);
+        this(graph, classCount, warnings, 0, 0, 0, 0, 0);
     }
 
     /**
@@ -65,14 +69,54 @@ public class AnalysisResult {
      * @param classCount          the number of classes analyzed
      * @param warnings            list of warning messages for issues encountered
      * @param skippedByScopeCount the number of classes skipped by scope filter
+     * @deprecated Use {@link Builder} instead. This constructor will be removed in a future version.
      */
+    @Deprecated
     public AnalysisResult(Graph graph, int classCount, List<String> warnings, int skippedByScopeCount) {
+        this(graph, classCount, warnings, skippedByScopeCount, 0, 0, 0, 0);
+    }
+
+    /**
+     * Creates a new AnalysisResult with scope filtering and source mapping info.
+     *
+     * @param graph                    the constructed call graph
+     * @param classCount               the number of classes analyzed
+     * @param warnings                 list of warning messages for issues encountered
+     * @param skippedByScopeCount      the number of classes skipped by scope filter
+     * @param sourceMappedMethodCount  the number of methods with source line numbers
+     * @deprecated Use {@link Builder} instead. This constructor will be removed in a future version.
+     */
+    @Deprecated
+    public AnalysisResult(Graph graph, int classCount, List<String> warnings,
+                          int skippedByScopeCount, int sourceMappedMethodCount) {
+        this(graph, classCount, warnings, skippedByScopeCount, sourceMappedMethodCount, 0, 0, 0);
+    }
+
+    /**
+     * Creates a new AnalysisResult with all statistics.
+     *
+     * @param graph                    the constructed call graph
+     * @param classCount               the number of classes analyzed
+     * @param warnings                 list of warning messages for issues encountered
+     * @param skippedByScopeCount      the number of classes skipped by scope filter
+     * @param sourceMappedMethodCount  the number of methods with source line numbers
+     * @param springComponentCount     the number of Spring components detected
+     * @param injectedFieldCount       the number of injected fields detected
+     * @param resolvedCallCount        the number of calls resolved via Spring DI
+     */
+    public AnalysisResult(Graph graph, int classCount, List<String> warnings,
+                          int skippedByScopeCount, int sourceMappedMethodCount,
+                          int springComponentCount, int injectedFieldCount, int resolvedCallCount) {
         this.graph = Objects.requireNonNull(graph, "graph must not be null");
         this.classCount = classCount;
         this.warnings = Collections.unmodifiableList(new ArrayList<>(
                 warnings != null ? warnings : Collections.emptyList()
         ));
         this.skippedByScopeCount = skippedByScopeCount;
+        this.sourceMappedMethodCount = sourceMappedMethodCount;
+        this.springComponentCount = springComponentCount;
+        this.injectedFieldCount = injectedFieldCount;
+        this.resolvedCallCount = resolvedCallCount;
     }
 
     /**
@@ -153,6 +197,42 @@ public class AnalysisResult {
      */
     public int getSkippedByScopeCount() {
         return skippedByScopeCount;
+    }
+
+    /**
+     * Returns the number of methods with source line number mapping.
+     *
+     * @return the source-mapped method count
+     */
+    public int getSourceMappedMethodCount() {
+        return sourceMappedMethodCount;
+    }
+
+    /**
+     * Returns the number of Spring component classes detected.
+     *
+     * @return the Spring component count
+     */
+    public int getSpringComponentCount() {
+        return springComponentCount;
+    }
+
+    /**
+     * Returns the number of injected fields detected.
+     *
+     * @return the injected field count
+     */
+    public int getInjectedFieldCount() {
+        return injectedFieldCount;
+    }
+
+    /**
+     * Returns the number of calls resolved via Spring DI.
+     *
+     * @return the resolved call count
+     */
+    public int getResolvedCallCount() {
+        return resolvedCallCount;
     }
 
     /**
@@ -237,6 +317,15 @@ public class AnalysisResult {
               .append(skippedByScopeCount).append(" skipped");
         }
 
+        sb.append(", source mapping: ").append(sourceMappedMethodCount)
+          .append(" of ").append(getMethodCount()).append(" methods with line numbers");
+
+        if (springComponentCount > 0) {
+            sb.append(", Spring DI: ").append(springComponentCount).append(" components, ")
+              .append(injectedFieldCount).append(" injected fields, ")
+              .append(resolvedCallCount).append(" resolved calls");
+        }
+
         if (hasWarnings()) {
             sb.append(", ").append(getWarningCount()).append(" warning(s)");
         }
@@ -256,6 +345,10 @@ public class AnalysisResult {
         private Graph graph = new Graph();
         private int classCount = 0;
         private int skippedByScopeCount = 0;
+        private int sourceMappedMethodCount = 0;
+        private int springComponentCount = 0;
+        private int injectedFieldCount = 0;
+        private int resolvedCallCount = 0;
         private final List<String> warnings = new ArrayList<>();
 
         /**
@@ -301,6 +394,49 @@ public class AnalysisResult {
         }
 
         /**
+         * Increments the source-mapped method count by one.
+         *
+         * @return this builder
+         */
+        public Builder incrementSourceMappedMethodCount() {
+            this.sourceMappedMethodCount++;
+            return this;
+        }
+
+        /**
+         * Sets the Spring component count.
+         *
+         * @param springComponentCount number of Spring components
+         * @return this builder
+         */
+        public Builder springComponentCount(int springComponentCount) {
+            this.springComponentCount = springComponentCount;
+            return this;
+        }
+
+        /**
+         * Sets the injected field count.
+         *
+         * @param injectedFieldCount number of injected fields
+         * @return this builder
+         */
+        public Builder injectedFieldCount(int injectedFieldCount) {
+            this.injectedFieldCount = injectedFieldCount;
+            return this;
+        }
+
+        /**
+         * Sets the resolved call count.
+         *
+         * @param resolvedCallCount number of calls resolved via Spring DI
+         * @return this builder
+         */
+        public Builder resolvedCallCount(int resolvedCallCount) {
+            this.resolvedCallCount = resolvedCallCount;
+            return this;
+        }
+
+        /**
          * Adds a warning message.
          *
          * @param warning the warning message
@@ -319,7 +455,12 @@ public class AnalysisResult {
         public AnalysisResult build() {
             graph.updateMetadataCounts();
             graph.getMetadata().setSkippedByScopeCount(skippedByScopeCount);
-            return new AnalysisResult(graph, classCount, warnings, skippedByScopeCount);
+            graph.getMetadata().setSourceMappedMethodCount(sourceMappedMethodCount);
+            graph.getMetadata().setSpringComponentCount(springComponentCount);
+            graph.getMetadata().setInjectedFieldCount(injectedFieldCount);
+            graph.getMetadata().setResolvedCallCount(resolvedCallCount);
+            return new AnalysisResult(graph, classCount, warnings, skippedByScopeCount,
+                    sourceMappedMethodCount, springComponentCount, injectedFieldCount, resolvedCallCount);
         }
     }
 

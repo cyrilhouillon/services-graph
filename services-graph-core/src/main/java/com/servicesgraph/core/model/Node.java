@@ -4,9 +4,11 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -48,7 +50,7 @@ import java.util.Set;
  * @see NodeType
  * @see Graph
  */
-@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceFile", "lineNumber", "entryPoint", "entryPointType", "outputPoint", "outputPointType"})
+@JsonPropertyOrder({"id", "label", "className", "methodName", "methodDescriptor", "type", "useCases", "sourceLocation", "entryPoint", "entryPointType", "outputPoint", "outputPointType"})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class Node {
 
@@ -97,8 +99,9 @@ public class Node {
      * @param methodDescriptor the JVM method descriptor
      * @param type             the node type
      * @param useCases         the set of use case names
-     * @param sourceFile       the source file name (optional)
-     * @param lineNumber       the line number (optional)
+     * @param sourceFile       the source file name (optional, legacy format)
+     * @param lineNumber       the line number (optional, legacy format)
+     * @param sourceLocation   the composite source location map with "file" and "line" keys (optional, preferred format)
      * @param entryPoint       whether this node is an entry point (optional)
      * @param entryPointType   the type of entry point detection (optional)
      * @param outputPoint      whether this node is an output point (optional)
@@ -115,6 +118,7 @@ public class Node {
             @JsonProperty("useCases") Set<String> useCases,
             @JsonProperty("sourceFile") String sourceFile,
             @JsonProperty("lineNumber") Integer lineNumber,
+            @JsonProperty("sourceLocation") Map<String, Object> sourceLocation,
             @JsonProperty("entryPoint") Boolean entryPoint,
             @JsonProperty("entryPointType") String entryPointType,
             @JsonProperty("outputPoint") Boolean outputPoint,
@@ -126,8 +130,16 @@ public class Node {
         this.methodDescriptor = Objects.requireNonNull(methodDescriptor, "methodDescriptor must not be null");
         this.type = type != null ? type : NodeType.METHOD;
         this.useCases = useCases != null ? new HashSet<>(useCases) : new HashSet<>();
-        this.sourceFile = sourceFile;
-        this.lineNumber = lineNumber;
+        // Support both legacy separate fields and new sourceLocation object
+        if (sourceLocation != null) {
+            Object file = sourceLocation.get("file");
+            Object line = sourceLocation.get("line");
+            this.sourceFile = file instanceof String s ? s : sourceFile;
+            this.lineNumber = line instanceof Number n ? n.intValue() : lineNumber;
+        } else {
+            this.sourceFile = sourceFile;
+            this.lineNumber = lineNumber;
+        }
         this.entryPoint = entryPoint != null && entryPoint;
         this.entryPointType = entryPointType;
         this.outputPoint = outputPoint != null && outputPoint;
@@ -341,7 +353,7 @@ public class Node {
         return useCases.contains(useCase);
     }
 
-    @JsonProperty("sourceFile")
+    @JsonIgnore
     public String getSourceFile() {
         return sourceFile;
     }
@@ -350,13 +362,47 @@ public class Node {
         this.sourceFile = sourceFile;
     }
 
-    @JsonProperty("lineNumber")
+    @JsonIgnore
     public Integer getLineNumber() {
         return lineNumber;
     }
 
     public void setLineNumber(Integer lineNumber) {
         this.lineNumber = lineNumber;
+    }
+
+    /**
+     * Returns the source location as a composite object for frontend compatibility.
+     * The frontend expects {@code sourceLocation: { file: string, line: number }}.
+     *
+     * @return a map with "file" and "line" keys, or null if source info is incomplete
+     */
+    @JsonProperty("sourceLocation")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Map<String, Object> getSourceLocation() {
+        if (sourceFile == null || lineNumber == null) {
+            return null;
+        }
+        return Map.of("file", sourceFile, "line", lineNumber);
+    }
+
+    /**
+     * Sets source location from a deserialized JSON object.
+     *
+     * @param sourceLocation map with "file" and "line" keys
+     */
+    @JsonProperty("sourceLocation")
+    public void setSourceLocation(Map<String, Object> sourceLocation) {
+        if (sourceLocation != null) {
+            Object file = sourceLocation.get("file");
+            Object line = sourceLocation.get("line");
+            if (file instanceof String s) {
+                this.sourceFile = s;
+            }
+            if (line instanceof Number n) {
+                this.lineNumber = n.intValue();
+            }
+        }
     }
 
     /**
